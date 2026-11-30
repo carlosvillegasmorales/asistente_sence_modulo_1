@@ -1,5 +1,13 @@
 # Changelog
 
+## M1-v1.46.6 (2026-11-30)
+
+**El botón «Panorama integral» en los cursos de los tres módulos** (pedido del cliente del 30-11: «queden iguales lógica que el
+Módulo 2 y 3; ese debe verse en los 3 módulos»). El botón flotante verde solo aparecía en cursos con el asistente visible o del
+Módulo 2; en el curso del Núcleo (y del Módulo 3 en el VPS propio), que tienen el chat oculto, no salía. Ahora aparece en los
+cursos del Núcleo, del Módulo 2 y del Módulo 3 (`perfiles_m2::fab_visible()`), para quien tiene `viewanalytics`, como antes.
+Versión `2026113022`, sin cambios en la base.
+
 ## M1-v1.46.5 (2026-11-30)
 
 **Núcleo: las pestañas del curso abiertas, como en los Módulos 2 y 3** (pedido del cliente del 30-11: «No deben estar

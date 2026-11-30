@@ -346,6 +346,17 @@ foreach (array_unique(array_column(perfiles_m2::METRICAS, 'grupo')) as $g) {
     local_chatbot_verificar(strpos($es, "\$string['pm2_grp_{$g}']") !== false, "nombre del grupo «{$g}»");
 }
 
+// Boton flotante en los tres modulos (pedido del cliente del 30-11-2026).
+local_chatbot_verificar(perfiles_m2::fab_visible(false, true, false) && perfiles_m2::fab_visible(true, false, false),
+    'botón «Panorama integral»: fuera de un curso y en un curso con el asistente visible, aparece');
+local_chatbot_verificar(perfiles_m2::fab_visible(true, true, true) && !perfiles_m2::fab_visible(true, true, false),
+    'en un curso con el asistente oculto aparece solo si es del Núcleo, del Módulo 2 o del Módulo 3');
+$lib = (string) file_get_contents(__DIR__ . '/../lib.php');
+local_chatbot_verificar(strpos($lib, 'perfiles_m2::fab_visible(true, $oculto, $modulo)') !== false
+    && strpos($lib, "nucleo::active(\$coursepage) || isset(\\local_chatbot\\perfiles_m2::m2_courses()") !== false
+    && strpos($lib, "record_exists('local_chatbot_impl', ['courseid' => \$coursepage])") !== false,
+    'la página considera los cursos del Núcleo, del Módulo 2 y del Módulo 3');
+
 printf("Casos verificados: %d | Fallidos: %d\n", $total, $fallidos);
 if ($fallidos === 0) {
     echo "Perfiles en el Modulo 2 conformes: grupos por perfil, minimo por grupo y conclusiones.\n";

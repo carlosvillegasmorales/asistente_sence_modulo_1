@@ -151,7 +151,7 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   `compare()`, `solid()`: una diferencia es «sólida» solo con prueba de dos proporciones o Welch al 95 %); mínimo `MINIMO = 3`
   personas por grupo y `MINIMO_CONCLUSION = 5` para llamarla conclusión; «otro», «nr» y «sin perfil» no entran en las
   comparaciones. `demo(90)` genera una cohorte ficticia para el modo demostración: **la cohorte de prueba solo existe en el VPS
-  propio, nunca en el del cliente**. Botón flotante sobre el de informes (`local_chatbot_get_profiles_button_html()`). Interruptor
+  propio, nunca en el del cliente**. Botón flotante sobre el de informes (`local_chatbot_get_profiles_button_html()`), en los cursos de los tres módulos aunque tengan el chat oculto (`fab_visible()`, pedido del cliente del 30-11). Interruptor
   `perfilesm2`. Verificador `verificar_perfiles_m2.php` (169 casos).
 - `classes/implementacion.php` + `ficha_implementacion.php?courseid=ID` — **Módulo 3, Fase 1** (v1.22.0): ficha de registro de la
   implementación, textual de los documentos de Interfases (`Documentacion modulo 3/`), validada por la IA con el checklist de 34

@@ -944,6 +944,20 @@ class perfiles_m2 {
     }
 
     /**
+     * Si el boton flotante «Panorama integral» va en una pagina. Fuera de un curso, siempre; en un curso, salvo que tenga el
+     * asistente oculto y no sea de ninguno de los tres modulos (pedido del cliente del 30-11-2026: el boton se ve en los cursos de
+     * los Modulos 1 «Nucleo», 2 y 3, aunque en ellos el chat flotante este oculto). Funcion pura.
+     *
+     * @param bool $encurso Si la pagina es de un curso (no la portada ni el area personal).
+     * @param bool $oculto Si el curso tiene el asistente oculto (nochatcourses).
+     * @param bool $modulo Si el curso es del Nucleo, del Modulo 2 o del Modulo 3.
+     * @return bool
+     */
+    public static function fab_visible(bool $encurso, bool $oculto, bool $modulo): bool {
+        return !$encurso || !$oculto || $modulo;
+    }
+
+    /**
      * Cursos del Modulo 2: los que tienen fichas y el configurado para el boton del perfil (aperturam2).
      *
      * @return array id => nombre.

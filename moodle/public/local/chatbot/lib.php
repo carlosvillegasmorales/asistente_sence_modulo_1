@@ -234,10 +234,16 @@ function local_chatbot_get_profiles_button_html(): string {
     if (strpos($pageurl, '/local/chatbot/perfiles_m2.php') !== false) {
         return '';
     }
-    // Un curso con el asistente oculto que tampoco es del Modulo 2 no lleva botones de informes.
-    if ($coursepage > (int) SITEID && \local_chatbot\ux::hidden_in_course($coursepage)
-            && !isset(\local_chatbot\perfiles_m2::m2_courses()[$coursepage])) {
-        return '';
+    // Va en los cursos de los tres modulos (Nucleo, Modulo 2 y Modulo 3), aunque tengan el asistente oculto (pedido del cliente
+    // del 30-11-2026); en otro curso con el asistente oculto, no.
+    if ($coursepage > (int) SITEID) {
+        global $DB;
+        $oculto = \local_chatbot\ux::hidden_in_course($coursepage);
+        $modulo = $oculto && (\local_chatbot\nucleo::active($coursepage) || isset(\local_chatbot\perfiles_m2::m2_courses()[$coursepage])
+            || $DB->record_exists('local_chatbot_impl', ['courseid' => $coursepage]));
+        if (!\local_chatbot\perfiles_m2::fab_visible(true, $oculto, $modulo)) {
+            return '';
+        }
     }
     $url = (new moodle_url('/local/chatbot/perfiles_m2.php'))->out();
     $label = s(get_string('pm2_fab', 'local_chatbot'));
