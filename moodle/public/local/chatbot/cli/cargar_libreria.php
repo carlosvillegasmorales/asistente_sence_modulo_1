@@ -28,7 +28,9 @@ use local_chatbot\kb_store;
 if ($options['help'] || $options['dir'] === '') {
     echo "Carga los documentos .md de una carpeta en la base de conocimiento de un rol.\n\n"
         . "  --dir=RUTA     carpeta con los .md (obligatorio)\n"
-        . "  --ambito=m2    m2 (Asistente de Diseño Instruccional, por defecto) o m1 (Tutor)\n"
+        . "  --ambito=m2    m2 (Asistente de Diseño Instruccional, por defecto), m3 (Asistente de Aseguramiento de la\n"
+        . "                 Calidad), nucleo (Asistente de desarrollo profesional del Módulo 1 «Núcleo del Ecosistema»,\n"
+        . "                 deploy/libreria_nucleo) o m1 (Tutor del Módulo 1 anterior)\n"
         . "  --simular      muestra lo que haria, sin escribir\n";
     exit(0);
 }

@@ -45,9 +45,12 @@ function local_chatbot_verificar(bool $condicion, string $descripcion): void {
 // --- Las tareas del Modulo 3 y el ambito ---
 local_chatbot_verificar(kb_router::TAREAS_M3 === ['m3f1', 'm3e1', 'm3e2', 'm3e3', 'm3e4', 'm3e5', 'm3e6', 'm3e7', 'm3x9', 'm3x10', 'm3x11', 'm3x12', 'm3x13', 'm3x14'],
     'las tareas con librería del Módulo 3 son la validación y las etapas 1 a 7 y las etapas 9 a 14 de la evaluación ex post (las consolidaciones no usan librería)');
+// Desde el 30-11-2026 se suman las tareas del Modulo 1 «Nucleo del Ecosistema» (TAREAS_NUCLEO): las tres listas no se pisan.
 local_chatbot_verificar(!in_array('m3e8', kb_router::all_tasks(), true) && count(array_intersect(kb_router::TAREAS_M3, kb_router::TAREAS)) === 0
-    && count(kb_router::all_tasks()) === count(kb_router::TAREAS) + count(kb_router::TAREAS_M3),
-    'las tareas de los dos módulos van en listas separadas y no se pisan');
+    && count(array_intersect(kb_router::TAREAS_NUCLEO, array_merge(kb_router::TAREAS, kb_router::TAREAS_M3))) === 0
+    && count(kb_router::all_tasks()) === count(array_unique(kb_router::all_tasks()))
+    && count(kb_router::all_tasks()) === count(kb_router::TAREAS) + count(kb_router::TAREAS_M3) + count(kb_router::TAREAS_NUCLEO),
+    'las tareas de los módulos van en listas separadas y no se pisan');
 local_chatbot_verificar(kb_store::AMBITO_M3 === 'm3' && in_array('m3', kb_store::ambitos(), true) && kb_store::normalize_ambito('m3') === 'm3',
     'la librería del Módulo 3 vive en el ámbito m3');
 local_chatbot_verificar((ux::DEFAULTS['libreriam3'] ?? null) === 1 && (ux::DEFAULTS['libreriaruta'] ?? null) === 1

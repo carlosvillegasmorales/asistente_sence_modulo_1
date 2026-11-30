@@ -254,6 +254,13 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   son `deploy/libreria_m3/08` a `11` (`08` y `09` salen del código: `verificar_libreria_m3.php` avisa del desfase), tareas `m3x9` a `m3x14`.
   `verificar_expost.php` prueba con el caso del ejemplo del cliente. El quinto botón de `modulo3_setup` es «Ir a evaluación ex-post»
   (`ficha_expost.php`), en la hoja «Fase 4: …».
+- **Módulo 1 «Núcleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras»** (nuevo Módulo 1, en
+  construcción en la rama `modulo1-nucleo`; plan en `docs/PLAN_MODULO1_NUEVO.md`; curso 10 del cliente, copia en el curso 25
+  del VPS propio). Su librería es `deploy/libreria_nucleo/`, generada con `tools/libreria/generar_libreria_nucleo.py` desde
+  `Documentos Cliente/Conocimiento/` y la Arquitectura, en el ámbito **`nucleo`** (no `m1`, que es la base del Tutor del Módulo 1
+  anterior) y repartida en las 25 tareas de `kb_router::TAREAS_NUCLEO`. La clave de la parte E y la correspondencia de ítems del
+  diagnóstico van con `{ruta: ninguna}`: los calcula el código. Pedir la librería con **`kb_router::select_known()`**, que ante
+  una tarea desconocida no entrega nada (`select()` entregaría todo). Verificador `verificar_libreria_nucleo.php`.
 - `cli/preparar_curso.php` — crea las actividades del puente en un curso.
   El campo correcto para el código de actividad en `create_module()` es
   **`cmidnumber`**, no `idnumber` (ese se ignora en silencio).

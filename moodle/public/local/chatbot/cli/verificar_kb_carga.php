@@ -172,7 +172,10 @@ foreach ($casos as $caso) {
 $total += 1 + (count($traducciones) * 2) + 1 + 1;
 
 // --- Ambitos de la base de conocimiento (30-10-2026): Tutor del Modulo 1 y Asistente de Diseño Instruccional ---
-local_chatbot_verificar(kb_store::ambitos() === ['m1', 'm2', 'm3'], 'hay tres ámbitos: m1 (Tutor), m2 (Asistente de Diseño Instruccional) y m3 (Asistente de Aseguramiento de la Calidad)');
+local_chatbot_verificar(kb_store::ambitos() === ['m1', 'm2', 'm3', 'nucleo'], 'hay cuatro ámbitos: m1 (Tutor), m2 (Asistente de Diseño Instruccional), m3 (Asistente de Aseguramiento de la Calidad) y nucleo (Asistente de desarrollo profesional del Módulo 1 «Núcleo del Ecosistema»)');
+local_chatbot_verificar(kb_store::normalize_ambito('nucleo') === 'nucleo' && kb_store::AMBITO_NUCLEO !== kb_store::AMBITO_M1,
+    'nucleo es un ámbito válido y distinto del m1 del Tutor (cargar la librería nueva no cambia la base del Tutor)');
+$total += 1; // El caso del ámbito nucleo (este verificador cuenta los casos a mano).
 local_chatbot_verificar(kb_store::normalize_ambito('m3') === 'm3', 'm3 es un ámbito válido');
 local_chatbot_verificar(kb_store::normalize_ambito('m2') === 'm2' && kb_store::normalize_ambito('m1') === 'm1'
     && kb_store::normalize_ambito('otro') === 'm1' && kb_store::normalize_ambito(null) === 'm1',

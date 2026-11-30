@@ -26,12 +26,24 @@ class kb_router {
     const TAREAS_M3 = ['m3f1', 'm3e1', 'm3e2', 'm3e3', 'm3e4', 'm3e5', 'm3e6', 'm3e7', 'm3x9', 'm3x10', 'm3x11', 'm3x12', 'm3x13', 'm3x14'];
 
     /**
-     * Todas las tareas con libreria, de los dos modulos.
+     * @var string[] Tareas del Modulo 1 «Nucleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras»
+     * (ambito 'nucleo'), una por producto del asistente: n1 bienvenida, n2 resultados del diagnostico, n3uXeY ruta base
+     * (unidad X, etapa Y: 1 lectura, 2 caso, 3 propuesta de solucion, 4 quiz), n4 proyecto integrador, n5 PDP, n5uX apoyo
+     * de una meta de la unidad X y n6 articulacion con los Modulos 2 y 3. La libreria y su reparto los genera
+     * tools/libreria/generar_libreria_nucleo.py desde los documentos del cliente.
+     */
+    const TAREAS_NUCLEO = ['n1', 'n2',
+        'n3u1e1', 'n3u1e2', 'n3u1e3', 'n3u1e4', 'n3u2e1', 'n3u2e2', 'n3u2e3', 'n3u2e4',
+        'n3u3e1', 'n3u3e2', 'n3u3e3', 'n3u3e4', 'n3u4e1', 'n3u4e2', 'n3u4e3', 'n3u4e4',
+        'n4', 'n5', 'n5u1', 'n5u2', 'n5u3', 'n5u4', 'n6'];
+
+    /**
+     * Todas las tareas con libreria, de los tres modulos.
      *
      * @return string[]
      */
     public static function all_tasks(): array {
-        return array_merge(self::TAREAS, self::TAREAS_M3);
+        return array_merge(self::TAREAS, self::TAREAS_M3, self::TAREAS_NUCLEO);
     }
 
     /**
@@ -196,6 +208,27 @@ class kb_router {
             'omitidas' => $omitidas,
             'caracteres' => mb_strlen($texto, 'UTF-8'),
         ];
+    }
+
+    /**
+     * Como select(), pero una tarea desconocida no recibe nada (select() le entrega la libreria completa, sin filtrar).
+     *
+     * La usa el Modulo 1 «Nucleo del Ecosistema»: su libreria tiene secciones que ninguna tarea debe ver (la clave de la
+     * parte E y la correspondencia de items del diagnostico, que calcula el codigo), y un nombre de tarea mal escrito no
+     * puede abrirlas. Funcion pura.
+     *
+     * @param array $docs Lista de ['nombre' => string, 'contenido' => string, 'version' => int].
+     * @param string $tarea Tarea valida (de all_tasks()).
+     * @param int|null $nivel Nivel de cualificacion 1..5, o null.
+     * @param int $presupuesto Maximo de caracteres.
+     * @return array ['texto' => string, 'secciones' => int, 'omitidas' => int, 'caracteres' => int].
+     */
+    public static function select_known(array $docs, string $tarea, ?int $nivel,
+            int $presupuesto = self::PRESUPUESTO): array {
+        if (!in_array(mb_strtolower(trim($tarea), 'UTF-8'), self::all_tasks(), true)) {
+            return ['texto' => '', 'secciones' => 0, 'omitidas' => 0, 'caracteres' => 0];
+        }
+        return self::select($docs, $tarea, $nivel, $presupuesto);
     }
 
     /**

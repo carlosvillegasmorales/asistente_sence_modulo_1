@@ -29,12 +29,19 @@ class kb_store {
     const AMBITO_M3 = 'm3';
 
     /**
+     * @var string Ambito del Asistente de desarrollo profesional del Modulo 1 «Nucleo del Ecosistema de Aprendizaje
+     * Adaptativo para Personas Facilitadoras» (deploy/libreria_nucleo). Va aparte de 'm1', que sigue siendo la base del
+     * Tutor del Modulo 1 anterior: cargar aqui no cambia lo que ve el Tutor.
+     */
+    const AMBITO_NUCLEO = 'nucleo';
+
+    /**
      * Ambitos validos, en el orden del panel.
      *
      * @return string[]
      */
     public static function ambitos(): array {
-        return [self::AMBITO_M1, self::AMBITO_M2, self::AMBITO_M3];
+        return [self::AMBITO_M1, self::AMBITO_M2, self::AMBITO_M3, self::AMBITO_NUCLEO];
     }
 
     /** @var bool|null Si la tabla ya tiene el campo «ambito» (se averigua una vez por pedido). */

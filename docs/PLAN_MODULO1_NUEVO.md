@@ -1,0 +1,153 @@
+# Plan de implementación — Módulo 1: Núcleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras
+
+Borrador del 30-11-2026. Fuente: `Documentos Cliente/Especificaciones Modulo 1/` (Arquitectura, Prompt maestro, Especificación TI)
+y `Documentos Cliente/Conocimiento/` (documentos 1 a 5). Curso del cliente: **curso 10** del VPS del cliente; copia de
+trabajo: **curso 25** del VPS propio.
+
+## 1. Qué se construye
+
+El nuevo Módulo 1 deja el chat de tres modos y pasa al mismo patrón de los Módulos 2 y 3: **un solo asistente, sin chat,
+que publica páginas por etapa** que la persona edita, ajusta (formulario de ajustes) y acepta. Seis pestañas:
+
+| Pestaña | Producto del asistente | Lo que calcula el código (no la IA) |
+|---|---|---|
+| 1. Bienvenida y perfilamiento | Página de bienvenida (≤ 300 palabras) | Control de entrada P1–P12, calendario estimado con P12 y los tiempos de referencia |
+| 2. Diagnóstico autoaplicado | Síntesis de resultados (≤ 150 palabras) | Nivel declarado, demostrado y final por dimensión (D1–D8), alertas y hasta 3 prioridades |
+| 3. Ruta formativa base | 4 unidades × 4 etapas: lectura, caso, propuesta de solución, quiz | Nivel de cada unidad, controles del quiz, resultado del primer intento por criterio |
+| 4. Proyecto integrador | Problema contextualizado y realimentación por criterio | Puntaje 7–28, nivel de integración, contraste con la autoevaluación, brechas al PDP |
+| 5. PDP y apoyos | Redacción de metas y apoyos (microcápsula, caso breve, desafío) | Síntesis de evidencia, prioridad de cada brecha, metas y brechas en espera, tipo de apoyo |
+| 6. Articulación | Propuesta de actualización del PDP | Lectura de resultados de los Módulos 2 y 3 por dimensión y reglas de actualización |
+
+Regla de siempre: **el asistente no califica ni certifica**. El puntaje del proyecto es realimentación formativa y no
+toca el libro de calificaciones.
+
+## 2. Decisiones de base (recomendadas; las marcadas con ◆ requieren visto bueno del cliente)
+
+| N.º | Decisión | Recomendación | Motivo |
+|---|---|---|---|
+| D-1 ◆ | Quiz de cada unidad (Especificación TI §7.1) | **Opción A**: quiz interactivo dentro de la página del asistente, con registro del primer intento por criterio. El GIFT queda como descarga opcional. | Es la que recomienda el cliente; evita 4 cuestionarios por persona. |
+| D-2 ◆ | Actividades nativas (Elección, Base de datos, Feedback) o páginas del plugin | **Páginas del plugin**, como `ficha_exante.php`. | El cálculo queda en código y probado, el seudónimo se aplica antes de la IA y se reutilizan [REVISAR], ajustes y registro, como pide la Especificación TI §1. |
+| D-3 | Convivencia con el Módulo 1 actual | El motor nuevo se activa **por curso** (ajuste `m1curso` + interruptor `modulo1v2`). El curso 6 («Ex-Módulo 1») sigue con el motor actual mientras haya personas en él. | No rompe a las 7 personas inscritas y permite retroceder sin desplegar. |
+| D-4 ◆ | Chat flotante en el nuevo curso | Oculto en el curso del Módulo 1 nuevo («no conversa como chatbot»). | Arquitectura §9.1. |
+| D-5 ◆ | Tramos del nivel de integración (7–28) | Ningún documento los define; el ejemplo 4.4 fija solo 20 = «Integración parcial». Proponer al cliente: 7–13 inicial · 14–20 parcial · 21–28 lograda, en una constante fácil de cambiar. | No inventar la regla: queda como propuesta hasta su confirmación. |
+| D-6 ◆ | Personas del curso viejo | Parten de cero en el nuevo: el diagnóstico de 5 dimensiones no se traduce al de 8. | Instrumentos incompatibles. |
+| D-7 | Tablas | Tablas nuevas `local_chatbot_m1_*`; las del Módulo 1 actual no se tocan. | Convivencia (D-3) y migración limpia. |
+| D-8 | Versión | Fases como versiones menores (`M1-v1.36.0` en adelante), cada una con su interruptor en `ux::DEFAULTS`. | Patrón del proyecto: se retrocede apagando, no bajando código. |
+
+## 3. Qué se reutiliza de los Módulos 2 y 3
+
+| Pieza existente | Uso en el Módulo 1 |
+|---|---|
+| Fila por etapa con `estado` y `generacion`, `request()` / `run()` con candado, `espera.js` (`calidad`, `diseno`) | Motor de todas las páginas del asistente |
+| Formulario tipado de `exante` (`sections()`, `clean()`, `missing_inputs()`, `T_UNA`, `T_VARIAS`…) | Ficha de perfil, diagnóstico, formulario del proyecto, preferencia de apoyo |
+| `centro_recursos` + `material_ui` (lista de productos por persona, estructura, [REVISAR] con botones, versiones, aprobación) | Las 16 páginas de la ruta base y los apoyos del PDP |
+| Cuestionario desde una fuente JSON (`recurso_export`: GIFT, Apps Script) | Fuente del quiz interactivo |
+| Etapa 8 del Módulo 2 (`build_eval_prompt()`, `parse_eval()`, `supported_score()`, `band()`) | Realimentación del proyecto con la rúbrica de 7 criterios |
+| `implementacion::list_designs()` / `get_design()`, rúbrica de 9 criterios de la Etapa 8, `documento_reflexion` | Lectura de resultados de los Módulos 2 y 3 en la pestaña 6 |
+| `kb_router` + `cargar_libreria.php --ambito` | Librería del ámbito `m1`, repartida por tarea |
+| `pseudonymizer`, `provider_factory`, `exante::generate_steady()` | Llamadas a la IA |
+| `tablero_m2` / `tablero_m3` (`facts()` → `program()`, `agent()`, `notices()`) | Tablero del Módulo 1 (3 vistas) |
+| `ruta_m3`, `modulo3_setup` + `configurar_modulo3.php` | Barra de las 6 pestañas y botones en el curso, ubicados por nombre de sección |
+
+## 4. Fases
+
+Cada fase se entrega desplegable y apagable, con su verificador `cli/verificar_*.php`, cadenas en `lang/en` y `lang/es`,
+entrada en `CHANGES.md` y revisión visual con Playwright. Se prueba primero en el curso 25 del VPS propio.
+
+### Fase 0 — Preparación (sin IA)
+
+- Respuestas del cliente a las decisiones ◆ y a las preguntas de la sección 6.
+- ✅ **Librería del Núcleo** (hecho el 30-11-2026, rama `modulo1-nucleo`, sin commitear):
+  - `tools/libreria/generar_libreria_nucleo.py` convierte los Word del cliente (Arquitectura y documentos 1 a 5) en
+    `deploy/libreria_nucleo/00…16_*.md`, con las marcas `{ruta: …}`. Es determinista y avisa si el reparto nombra un
+    apartado que el documento ya no tiene. **Si el cliente cambia un Word, se vuelve a correr.**
+  - Ámbito propio **`nucleo`** (`kb_store::AMBITO_NUCLEO`), no `m1`: el `m1` es la base del Tutor del Módulo 1 anterior,
+    que sigue en uso en el curso 6, y cargar ahí mezclaría las dos librerías.
+  - 25 tareas (`kb_router::TAREAS_NUCLEO`): `n1` bienvenida, `n2` diagnóstico, `n3u{1-4}e{1-4}` ruta base (unidad, etapa),
+    `n4` proyecto, `n5` PDP, `n5u{1-4}` apoyo de una meta de la unidad, `n6` articulación. Cada una recibe entre 17 y 72 mil
+    caracteres, bajo el presupuesto de 220 mil.
+  - La clave de la parte E, la correspondencia de ítems y las reglas de las situaciones van con `{ruta: ninguna}`: los
+    niveles los calcula el código y el modelo no puede mostrarlos. La etapa del caso no ve la propuesta de solución de
+    referencia y cada unidad ve solo sus documentos.
+  - **Regla para el código del Núcleo: pedir la librería con `kb_router::select_known()`**, nunca con `select()`: ante una
+    tarea mal escrita, `select()` entrega la librería completa (clave incluida) y `select_known()` no entrega nada.
+  - Verificador `cli/verificar_libreria_nucleo.php` (74 casos). Se carga con
+    `cli/cargar_libreria.php --dir=… --ambito=nucleo` (no hace falta migrar la base: el campo `ambito` ya existe).
+- Tablas `local_chatbot_m1_*` (perfil, diagnóstico, etapas, quiz, proyecto, PDP, propuestas) y `upgrade.php`.
+- `classes/ruta_m1.php` (barra de 6 pestañas) y `cli/configurar_modulo1v2.php --curso=ID [--simular]`: botones al final de
+  cada pestaña del curso 10, idempotente. Revisar las restricciones de acceso heredadas del curso 6, que pueden apuntar a
+  actividades que ya no existen.
+
+### Fase 1 — Pestañas 1 y 2: perfil, bienvenida y diagnóstico
+
+- Ficha de perfil P1–P13 (documento 3, §2) con aceptación de condiciones; P1–P12 obligatorios.
+- Bienvenida: el código calcula el calendario (diagnóstico 20 min, unidad 2 h, proyecto 4 h, PDP 1 h, con P12) y la IA
+  redacta el texto. Sector o curso impreciso → escenario general con [REVISAR].
+- Diagnóstico: partes A–F y pregunta final. **Cálculo puro** (`classes/m1_diagnostico.php`): promedio por dimensión
+  (< 3,0 / 3,0–3,9 / ≥ 4,0), situación con clave 2/1/0, nivel final = el menor, alertas y prioridades en el orden de §4.5.
+  La página de resultados muestra la matriz desde el código; la IA solo escribe la síntesis.
+- Verificador con los casos del documento 3 y del ejemplo del PDP (documento 5, §7).
+
+### Fase 2 — Pestaña 3: ruta formativa base (la más grande)
+
+- 16 productos por persona (4 unidades × 4 etapas), generados **a pedido**, uno por vez, con confirmación entre etapas.
+- Nivel de la unidad por código: el menor entre sus dimensiones; una alerta de brecha no percibida fuerza el nivel inicial.
+- Formatos del documento 2.9 en el prompt; nota de contexto y encabezado armados por el código.
+- Caso con la sección editable «Mi análisis»; la propuesta de solución la muestra al lado, sin calificarla.
+- **Quiz interactivo** (D-1): la IA entrega JSON; el código revisa 10 ítems, cobertura 3-4-3, cada letra correcta 2 o 3 veces,
+  la correcta no es la más larga y realimentación por alternativa. Si falla, regenera una vez y si no, avisa. Guarda el
+  primer intento por criterio y calcula la brecha (la mitad o más de los ítems incorrectos). GIFT como descarga opcional.
+- Interruptor `rutabasem1`.
+
+### Fase 3 — Pestaña 4: proyecto integrador
+
+- Problema propuesto (documento 4.1): el código completa los espacios entre corchetes con el perfil; si falta P11, lo pide.
+- Formulario A–G (documento 4.2) con autoevaluación y archivo opcional.
+- Evaluación con el patrón de la Etapa 8: la IA asigna nivel y justificación por criterio; el código suma, fija el nivel
+  de integración (D-5), arma el contraste con la autoevaluación y las brechas al PDP (documento 4.3, §4.3).
+- Versión revisada con la rúbrica completa y los criterios que cambiaron de nivel. Calibración con el ejemplo 4.4.
+
+### Fase 4 — Pestaña 5: PDP y apoyos adaptativos
+
+- Preferencia de apoyo (una pregunta).
+- **Cálculo puro** (documento 5, §2): síntesis de evidencia por dimensión (diagnóstico, quiz, proyecto), prioridad alta,
+  media o de profundización, hasta 3 metas y brechas en espera, tipo de apoyo según dónde aparece la brecha y el tope de
+  un desafío si P12 es menor a una hora.
+- La IA redacta las metas y un apoyo por meta, como materiales del Centro (microcápsula, caso breve, desafío).
+- Editar, aceptar o descartar cada meta (la primera en espera ocupa el lugar); entrega y realimentación del desafío;
+  registro de versiones. Validar el PDP cierra el módulo y abre la pestaña 6.
+
+### Fase 5 — Pestaña 6: articulación con los Módulos 2 y 3
+
+- Lector de resultados por dimensión (documento 5, §6.1): ítems críticos de la ficha ex ante (D1), los 9 criterios de la
+  Etapa 8 (el 9 no cuenta), logro y observaciones del Módulo 3 (Fases 1 y 2) y documento de reflexión (Fase 4).
+- Reglas de actualización (§6.2) en código; se calcula al abrir la página, con huella para no proponer dos veces lo mismo.
+- La IA redacta la propuesta solo cuando una regla crea, cambia de prioridad o cierra una meta.
+
+### Fase 6 — Tablero, avisos y cierre
+
+- Tablero del Módulo 1 (Arquitectura §10): vistas individual, agregada y de calidad del agente, con el patrón `facts()`.
+- Avisos de pendientes por tarea programada, como `send_m3_notices`.
+- Prueba completa con la IA real en el curso 25 y después en el curso 10 del cliente. Actualización del SPEC
+  (`tools/matriz/datos_v5.py`), del manual de facilitadores, de `CLAUDE.md` y de `docs/ESTADO_TRABAJO.md`.
+
+## 5. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Costo y espera: hasta 16 páginas de ruta más proyecto y PDP por persona | Generación a pedido, una etapa por vez; ajustes que regeneran solo lo pedido (reglas de economía del prompt) |
+| La librería no cabe en un pedido | Reparto por tarea con `kb_router`; la clave y los cálculos quedan fuera de la IA |
+| Quiz mal construido por el modelo | Controles en código y una regeneración automática |
+| Juicio de la rúbrica variable | Calibración con el ejemplo 4.4; el código suma y decide el tramo |
+| Convivencia con el Módulo 1 actual | Motor por curso (D-3) y tablas propias (D-7) |
+
+## 6. Preguntas para el cliente
+
+1. ¿Aprueban el quiz interactivo dentro de la página (opción A) en vez de cuestionarios de Moodle?
+2. ¿Aprueban implementar perfil, diagnóstico y formularios como páginas del asistente en vez de actividades nativas?
+3. ¿Cuáles son los tramos del nivel de integración del proyecto (7 a 28)?
+4. ¿Se retira el chat flotante del Módulo 1? ¿Y en los Módulos 2 y 3?
+5. ¿Qué pasa con las 7 personas del «Ex-Módulo 1»: terminan allí o pasan al nuevo desde cero?
+6. ¿El curso 10 es el definitivo? ¿Su equipo seguirá editando las presentaciones o podemos poner los botones con un guion?
+7. ¿Los resultados del Módulo 1 nuevo deben pasar al Módulo 2 (por ejemplo, matricular al terminar el perfil, como hoy
+   hace `perfilm2`)?
