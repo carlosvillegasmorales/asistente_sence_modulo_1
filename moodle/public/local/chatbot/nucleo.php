@@ -14,7 +14,9 @@
  *
  * Pestana 1: condiciones de uso de la IA, ficha de perfil (P1 a P13) y pagina de bienvenida del asistente con el calendario
  * calculado por el codigo. Pestana 2: diagnostico autoaplicado (un solo envio), matriz de brechas calculada por el codigo y
- * sintesis del asistente. Pestana 3: etapas 1 a 3 de cada unidad. Pestana 5 (&meta=ID abre el apoyo de una meta): preferencia
+ * sintesis del asistente. Pestana 3: etapas 1 a 3 de cada unidad. Pestana 4: problema propuesto contextualizado por el codigo,
+ * formulario A a G con archivo complementario, realimentacion de cada version (la IA asigna niveles y redacta; el codigo suma,
+ * fija el nivel de integracion, el contraste y las brechas) y una version revisada. Pestana 5 (&meta=ID abre el apoyo de una meta): preferencia
  * de apoyo, PDP con la evidencia, las metas y los apoyos calculados por el codigo y redactados por el asistente, edicion,
  * aceptacion o descarte de cada meta, ajuste de una meta, entrega y realimentacion del desafio y validacion. Las pestanas 4
  * y 6 llegan en las fases siguientes del plan (docs/PLAN_MODULO1_NUEVO.md).
@@ -32,6 +34,7 @@ use local_chatbot\nucleo_diagnostico;
 use local_chatbot\nucleo_form;
 use local_chatbot\nucleo_pdp;
 use local_chatbot\nucleo_perfil;
+use local_chatbot\nucleo_proyecto;
 use local_chatbot\profile;
 use local_chatbot\ruta_nucleo;
 
@@ -138,6 +141,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
         }
         redirect($url(2));
     }
+    // Pestana 4: el proyecto integrador (documento 4.1, seccion 4). Solo con la pestana abierta (las cuatro unidades).
+    if (in_array($action, ['proyguardar', 'proyenviar', 'proyrevisar'], true)) {
+        if (ruta_nucleo::model(ruta_nucleo::state($USER->id, $courseid))['pasos'][4]['locked']) {
+            redirect($url(4));
+        }
+        if ($action === 'proyrevisar') {
+            $ok = nucleo_proyecto::revise($USER->id, $courseid);
+            redirect($url(4), get_string($ok ? 'nc_proy_revision_abierta' : 'nc_proy_revision_no', 'local_chatbot'), null,
+                $ok ? \core\output\notification::NOTIFY_SUCCESS : \core\output\notification::NOTIFY_WARNING);
+        }
+        $raw = [];
+        foreach (nucleo_proyecto::fields() as $id => $c) {
+            $raw[$id] = preg_match('/^g\d$/', $id) ? optional_param($id, 0, PARAM_INT) : optional_param($id, '', PARAM_TEXT);
+        }
+        $datos = nucleo_proyecto::clean($raw);
+        $version = nucleo_proyecto::save($USER->id, $courseid, $datos);
+        if (!$version) {
+            redirect($url(4), get_string('nc_proy_ya_enviado', 'local_chatbot'), null, \core\output\notification::NOTIFY_WARNING);
+        }
+        // Archivo complementario (opcional): PDF, Word, Excel o imagen, hasta 10 MB.
+        if (optional_param('quitar_archivo', 0, PARAM_BOOL)) {
+            nucleo_proyecto::delete_file((int) $version->id);
+        }
+        if (!empty($_FILES['archivo']['tmp_name']) && is_uploaded_file($_FILES['archivo']['tmp_name'])) {
+            $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($_FILES['archivo']['tmp_name']);
+            if (!nucleo_proyecto::save_file((int) $version->id, $_FILES['archivo']['tmp_name'], (string) ($_FILES['archivo']['name'] ?? ''),
+                    $mime)) {
+                redirect(new moodle_url($url(4), null, 'comp-G'), get_string('nc_proy_archivo_invalido', 'local_chatbot'), null,
+                    \core\output\notification::NOTIFY_WARNING);
+            }
+        }
+        if ($action === 'proyguardar') {
+            redirect($url(4), get_string('nc_proy_guardado', 'local_chatbot'), null, \core\output\notification::NOTIFY_SUCCESS);
+        }
+        if (nucleo_proyecto::submit_issues($datos)) {
+            redirect(new moodle_url($url(4, ['falta' => 1]), null, 'comp-G'), get_string('nc_proy_falta_autoevaluacion', 'local_chatbot'),
+                null, \core\output\notification::NOTIFY_WARNING);
+        }
+        $perfil = nucleo_perfil::get($USER->id, $courseid);
+        nucleo_proyecto::submit($USER->id, $courseid, $perfil ? (int) $perfil->version : 0);
+        redirect($url(4));
+    }
+
     // Pestana 5: el PDP (documento 5, seccion 5). Solo con la pestana abierta (proyecto realimentado).
     $pdpacciones = ['pdpcrear', 'metaguardar', 'metaaceptar', 'metadescartar', 'pdpajuste', 'pdpvalidar'];
     if (in_array($action, $pdpacciones, true)) {
@@ -394,7 +440,10 @@ echo '<div class="chatbot-backtocourse"><a class="chatbot-backbtn" href="' . $vo
     . '</a></div>';
 echo ruta_nucleo::render_model($courseid, $modelo);
 echo $OUTPUT->heading(get_string('nc_tab' . $pestana, 'local_chatbot'), 2);
-echo '<style>.nucleo-falta{border-left:4px solid #d63333 !important;padding-left:8px;background:#fff5f5;}</style>';
+echo '<style>.nucleo-falta{border-left:4px solid #d63333 !important;padding-left:8px;background:#fff5f5;}'
+    . '.nucleo-producto{overflow-x:auto}.nucleo-producto table{width:100%;border-collapse:collapse;margin-bottom:1rem}'
+    . '.nucleo-producto th,.nucleo-producto td{border:1px solid #dee2e6;padding:.35rem .5rem;vertical-align:top}'
+    . '.nucleo-producto thead th,.nucleo-producto tbody th{background:#f1f3f5}</style>';
 
 if ($modelo['pasos'][$pestana]['locked']) {
     echo $OUTPUT->notification(get_string('nc_locked', 'local_chatbot', ruta_nucleo::next_text($modelo['siguiente'])), 'warning');
@@ -568,6 +617,84 @@ if ($modelo['pasos'][$pestana]['locked']) {
             }
         }
     }
+} else if ($pestana === 4) {
+    // Proyecto integrador (documentos 4.1 a 4.4). El codigo contextualiza el problema y calcula puntaje, nivel de integracion,
+    // contraste y brechas; el asistente asigna el nivel de cada criterio y redacta la realimentacion.
+    $perfil = nucleo_perfil::get($USER->id, $courseid);
+    $versiones = nucleo_proyecto::versions($USER->id, $courseid);
+    $ultima = $versiones ? end($versiones) : null;
+    $archivourl = static function(\stored_file $f): string {
+        return moodle_url::make_pluginfile_url($f->get_contextid(), 'local_chatbot', nucleo_proyecto::FILEAREA, $f->get_itemid(), '/',
+            $f->get_filename())->out(false);
+    };
+    $ejemplo = (new moodle_url('/course/view.php', ['id' => $courseid, 'section' => 3]))->out();
+    // El problema propuesto, contextualizado con la ficha (documento 4.1); abierto mientras no hay una version enviada.
+    echo '<details class="card mb-3"' . (!$ultima || ($ultima->estado === nucleo::BORRADOR && (int) $ultima->version === 1) ? ' open' : '')
+        . '><summary class="card-header fw-medium">' . get_string('nc_proy_problema', 'local_chatbot') . '</summary><div class="card-body">'
+        . nucleo_proyecto::problem_html($perfil ? $perfil->data : []) . '<p class="small mb-0"><a href="' . $ejemplo . '">'
+        . get_string('nc_proy_ejemplo', 'local_chatbot') . '</a></p></div></details>';
+
+    if (!$ultima || $ultima->estado === nucleo::BORRADOR) {
+        // Formulario A a G (documento 4.2): guardar y volver, y enviar con la autoevaluacion completa.
+        $datos = $ultima ? $ultima->data : nucleo_proyecto::prefill($perfil ? $perfil->data : []);
+        $archivo = $ultima ? nucleo_proyecto::file((int) $ultima->id) : null;
+        $palabras = nucleo_proyecto::word_count($datos);
+        if ($ultima && (int) $ultima->version > 1) {
+            echo $OUTPUT->notification(get_string('nc_proy_preparando_revision', 'local_chatbot'), 'info');
+        }
+        echo '<form method="post" action="' . $url(4)->out(false) . '" enctype="multipart/form-data"><input type="hidden" name="sesskey" value="'
+            . sesskey() . '">' . \local_chatbot\nucleo_form::project($datos, optional_param('falta', 0, PARAM_BOOL)
+                ? nucleo_proyecto::submit_issues($datos) : [], $archivo, $archivo ? $archivourl($archivo) : '')
+            . '<p class="small ' . ($palabras && ($palabras < nucleo_proyecto::PALABRAS[0] || $palabras > nucleo_proyecto::PALABRAS[1])
+                ? 'text-warning-emphasis' : 'text-muted') . '">' . get_string('nc_proy_palabras', 'local_chatbot', (object) ['n' => $palabras,
+                'min' => nucleo_proyecto::PALABRAS[0], 'max' => nucleo_proyecto::PALABRAS[1]]) . '</p>'
+            . '<div class="d-flex flex-wrap gap-2 mb-4"><button class="btn btn-outline-primary" type="submit" name="action" value="proyguardar">'
+            . get_string('nc_proy_guardar', 'local_chatbot') . '</button><button class="btn btn-primary" type="submit" name="action" '
+            . 'value="proyenviar" data-espera="' . s(get_string('nc_generando', 'local_chatbot')) . '" onclick="return confirm('
+            . s(json_encode(get_string('nc_proy_enviar_confirmar', 'local_chatbot'))) . ');">' . get_string('nc_proy_enviar', 'local_chatbot')
+            . '</button></div></form>';
+    }
+    // Realimentacion de cada version enviada, la mas reciente primero (la anterior, plegada).
+    $pdpvalidado = $DB->record_exists('local_chatbot_nucleo_pdp', ['userid' => $USER->id, 'courseid' => $courseid,
+        'estado' => nucleo::VALIDADO]);
+    foreach (array_reverse($versiones) as $v) {
+        if ($v->estado === nucleo::BORRADOR) {
+            continue;
+        }
+        $pagina = nucleo_asistente::get_page($USER->id, $courseid, 'proyecto', (int) $v->id);
+        if (!$pagina) {
+            nucleo_asistente::request($USER->id, $courseid, 'proyecto', (int) $v->id);
+            $pagina = nucleo_asistente::get_page($USER->id, $courseid, 'proyecto', (int) $v->id);
+        }
+        $titulo = get_string((int) $v->version > 1 ? 'nc_proy_realimentacion_v2' : 'nc_proy_realimentacion_v1', 'local_chatbot',
+            userdate((int) $v->timesubmitted, get_string('strftimedate', 'core_langconfig')));
+        $enviado = '<details class="mb-3"><summary class="small">' . get_string('nc_proy_ver_enviado', 'local_chatbot') . '</summary>'
+            . '<div class="card card-body bg-light small mt-2" style="white-space: pre-wrap;">' . s(nucleo_proyecto::to_text($v->data) . "\n\n"
+            . get_string('nc_proy_autoevaluacion', 'local_chatbot') . ":\n" . nucleo_proyecto::self_text($v->data)) . '</div>';
+        if ($f = nucleo_proyecto::file((int) $v->id)) {
+            $enviado .= '<p class="small mt-1">' . get_string('nc_proy_archivo_actual', 'local_chatbot') . ' <a href="' . s($archivourl($f)) . '">'
+                . s($f->get_filename()) . '</a></p>';
+        }
+        $enviado .= '</details>';
+        if ($v !== $ultima) {
+            echo '<details class="mb-4"><summary class="fw-medium">' . $titulo . '</summary><div class="mt-2">' . $enviado
+                . '<div class="nucleo-producto">' . centro_recursos::highlight_review_marks((string) $pagina->contenido) . '</div></div></details>';
+            continue;
+        }
+        echo '<h3 class="h5 mt-3">' . $titulo . '</h3>' . local_chatbot_nucleo_pagina($pagina, 4, $enviado, '', '', [],
+            ['confirmar' => false]);
+        if ($v->estado === nucleo::EVALUADO && $pagina->generacion === nucleo_asistente::LISTO) {
+            echo '<div class="d-flex flex-wrap gap-2 mb-4"><a class="btn btn-success" href="' . $url(5)->out() . '">'
+                . get_string('nc_proy_ir_pdp', 'local_chatbot') . '</a>';
+            if ((int) $v->version < nucleo_proyecto::MAX_VERSIONES && !$pdpvalidado) {
+                echo '<form method="post" action="' . $url(4)->out(false) . '"><input type="hidden" name="sesskey" value="' . sesskey()
+                    . '"><button class="btn btn-outline-primary" type="submit" name="action" value="proyrevisar" onclick="return confirm('
+                    . s(json_encode(get_string('nc_proy_revisar_confirmar', 'local_chatbot'))) . ');">'
+                    . get_string('nc_proy_revisar', 'local_chatbot') . '</button></form>';
+            }
+            echo '</div>';
+        }
+    }
 } else if ($pestana === 5) {
     // PDP y apoyos adaptativos (documento 5). El codigo calcula evidencia, prioridades, metas y apoyos; el asistente redacta.
     $pdp = nucleo_pdp::get($USER->id, $courseid);
@@ -673,6 +800,11 @@ if ($modelo['pasos'][$pestana]['locked']) {
             . get_string('nc_pdp_semanas', 'local_chatbot', (int) ($plan['semanas'] ?? 0)) . '</div><div><strong>'
             . get_string('nc_pdp_estado', 'local_chatbot') . ':</strong> ' . ($validado ? get_string('nc_pdp_estado_validado', 'local_chatbot',
                 userdate((int) $pdp->timevalidated)) : get_string('nc_pdp_estado_propuesta', 'local_chatbot')) . '</div></div></div>';
+
+        // Si la evidencia cambio despues de crear el PDP (por ejemplo, una version revisada del proyecto), se avisa.
+        if (!$validado && (string) $pdp->huella !== sha1(json_encode(nucleo_pdp::sources($USER->id, $courseid)))) {
+            echo $OUTPUT->notification(get_string('nc_pdp_evidencia_cambio', 'local_chatbot'), 'info');
+        }
 
         // Sintesis de evidencia y fortalezas.
         echo '<h3 class="h5">' . get_string('nc_pdp_sintesis_titulo', 'local_chatbot') . '</h3>'

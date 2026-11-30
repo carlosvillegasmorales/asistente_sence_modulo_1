@@ -1,5 +1,33 @@
 # Changelog
 
+## M1-v1.40.0 (2026-11-30)
+
+**Módulo 1 «Núcleo del Ecosistema», Fase 3: pestaña 4, proyecto integrador** (documentos 4.1 a 4.4 del cliente). La pestaña
+se abre con las cuatro unidades completas (quiz pendiente de la decisión D-1), así que en el curso todavía no se ve. Versión
+`2026113007`, sin cambios en la base (usa la tabla `nucleo_proyecto` de la v1.36.0).
+
+- **Textos del cliente, textuales** (`classes/nucleo_proyecto_doc.php`, generado por `tools/libreria/generar_proyecto_nucleo.py`
+  desde los Word 4.1, 4.2 y 4.3): problema propuesto, formulario A a G (rótulos, instrucciones, ayudas y apoyos) y rúbrica de
+  siete criterios y cuatro niveles con sus indicadores y dimensiones. Controles: seis espacios del contexto, actividades A a F,
+  la rúbrica del 4.1 igual a la del 4.3 y dimensiones D1 a D8.
+- **Problema contextualizado por el código** con la ficha de perfil (documento 4.1, sección 6): curso y modalidad (P11 o P5),
+  grupo (P11 y P7), institución (P2), sector y especialidad (P3, con REVISAR si falta) y quién solicita (P2 o P4). Lo demás
+  (actividades, rúbrica, entrega) va sin cambios.
+- **Formulario A a G** (`nucleo_form::project()`): trae de la ficha los datos del curso, se guarda y se retoma, cuenta las
+  palabras (orientación de 1.500 a 2.500), adjunta un archivo complementario (PDF, Word, Excel o imagen, hasta 10 MB; área
+  `nucleo_proyecto`) y no se envía sin la autoevaluación de los siete criterios.
+- **Evaluación**: el asistente asigna el nivel de cada criterio y redacta los cinco campos del formato estándar, la síntesis, el
+  contraste y los cambios (JSON; recibe el formulario, la autoevaluación, el archivo y la librería `n4` con el ejemplo 4.4). El
+  código aplica la regla 2 (un componente vacío deja su criterio en el nivel inicial), suma el puntaje (7 a 28), fija el nivel de
+  integración (tramos propuestos en D-5, por confirmar), arma el contraste con la autoevaluación, los cambios de la versión
+  revisada, las brechas para el PDP (inicial: alta; en desarrollo: media, o alta si es prioridad del diagnóstico) y el «vínculo
+  con el PDP» de cada criterio, y compone la página (`nucleo_proyecto::feedback_html()`).
+- **Versión revisada**: una sola (Especificación TI: «reabrir una vez»), parte de la primera entrega y no se abre con el PDP
+  validado. Si el proyecto se reevalúa después de crear el PDP, la pestaña 5 lo avisa.
+- Las tablas de las páginas del asistente ahora tienen bordes y se desplazan en pantallas angostas.
+- **Verificador** `verificar_nucleo_fase3.php` (50 casos, con el ejemplo de Marcela Rojas del documento 4.4: puntaje 20,
+  «Integración parcial», contraste en los criterios 6 y 7 y el vínculo con el PDP textual).
+
 ## M1-v1.39.0 (2026-11-30)
 
 **Módulo 1 «Núcleo del Ecosistema», Fase 4: pestaña 5, PDP y apoyos adaptativos** (documento 5 del cliente, secciones 2 a 5).

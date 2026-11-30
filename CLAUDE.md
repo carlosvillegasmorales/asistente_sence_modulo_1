@@ -279,6 +279,12 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   unidades, **generado** por `tools/libreria/generar_unidades_nucleo.py`); páginas `uXeY` (`nucleo::stage_type()`) con
   `nucleo_asistente::task_of()`, `unit_text()`, `stage_open()` y `stage_warnings()`. El quiz (etapa 4) no existe todavía: una
   unidad se completa al responderlo, así que en pantalla solo se trabaja la unidad 1. Verificador `verificar_nucleo_fase2.php`.
+  Desde v1.40.0 (Fase 3, pestaña 4): `nucleo_proyecto_doc` (problema, formulario A–G y rúbrica, **generado** por
+  `tools/libreria/generar_proyecto_nucleo.py`) y `nucleo_proyecto` (puro: problema contextualizado con la ficha, formulario,
+  regla 2, puntaje, nivel de integración —tramos `BANDAS`, propuesta D-5 por confirmar—, contraste, brechas, página de
+  realimentación). Página `proyecto` (`ref` = id de la versión); el asistente devuelve JSON con niveles y textos. Una sola versión
+  revisada. Archivo complementario en el área `nucleo_proyecto` (lib.php la sirve solo a su dueño). Verificador
+  `verificar_nucleo_fase3.php` (ejemplo 4.4).
   Desde v1.39.0 (Fase 4, pestaña 5): `nucleo_pdp` calcula en funciones puras la evidencia por dimensión (diagnóstico, quiz,
   proyecto), la prioridad, hasta tres metas, las brechas en espera, el apoyo de cada meta y el plazo; el asistente solo redacta
   (JSON de metas en la página `pdp`, `ref` = id del PDP; apoyos `microcapsula|casobreve|desafio|desafiofb`, `ref` = id de la

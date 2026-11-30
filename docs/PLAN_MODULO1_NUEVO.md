@@ -135,6 +135,22 @@ trabaja la unidad 1; las etapas de las unidades 2 a 4 se pueden generar y probar
   de integración (D-5), arma el contraste con la autoevaluación y las brechas al PDP (documento 4.3, §4.3).
 - Versión revisada con la rúbrica completa y los criterios que cambiaron de nivel. Calibración con el ejemplo 4.4.
 
+✅ Construida el 30-11-2026 (`M1-v1.40.0`): ver `CHANGES.md`. Decisiones tomadas al implementar:
+
+- El problema lo contextualiza el **código** (tabla de la sección 6 del documento 4.1), no el asistente: es una regla fija y así
+  no puede cambiar las actividades ni la rúbrica. El prompt maestro dice que lo hace el asistente; el resultado es el mismo.
+  La descripción del grupo sale de P11 y P7 («20 personas participantes (personas desocupadas y escolaridad heterogénea)»):
+  no alcanza la redacción del ejemplo 4.4, que usa datos que la ficha no pide (edad, programa).
+- La página de realimentación la **arma el código** con los textos del asistente (patrón de la Etapa 8 del Módulo 2): síntesis,
+  realimentación por criterio, contraste, brechas, siguiente paso y, en la revisada, los cambios de nivel.
+- Una sola versión revisada; no se abre con el PDP validado. El PDP avisa si el proyecto se reevaluó después de crearlo.
+- **Por confirmar con el cliente**:
+  - los tramos del nivel de integración (D-5): 7–13 inicial, 14–20 parcial, 21–28 lograda;
+  - una diferencia en el ejemplo 4.4: el criterio 7 queda en desarrollo y la página dice «D7 y D8, prioridad media», pero el
+    PDP del mismo ejemplo (documento 5, §7) marca D8 como prioridad del diagnóstico, y la regla del 4.3 (§4.3) la haría alta.
+    El código aplica la regla (alta), que de todos modos es preliminar: el PDP recalcula;
+  - el enlace «Ver el ejemplo» lleva a la sección 3 del curso, donde el cliente publica el ejemplo incrustado.
+
 ### Fase 4 — Pestaña 5: PDP y apoyos adaptativos
 
 - Preferencia de apoyo (una pregunta).

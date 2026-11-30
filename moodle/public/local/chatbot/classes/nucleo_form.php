@@ -219,6 +219,139 @@ class nucleo_form {
     }
 
     /**
+     * Formulario del proyecto integrador, componentes A a G (documento 4.2), con los rotulos, instrucciones, ayudas y apoyos
+     * del documento. Va dentro de un <form> con enctype multipart (archivo complementario).
+     *
+     * @param array $datos Formulario (nucleo_proyecto::clean()).
+     * @param string[] $faltan Campos por marcar (autoevaluacion incompleta).
+     * @param \stored_file|null $archivo Archivo complementario guardado.
+     * @param string $archivourl Enlace al archivo guardado.
+     * @return string
+     */
+    public static function project(array $datos, array $faltan = [], ?\stored_file $archivo = null, string $archivourl = ''): string {
+        $doc = nucleo_proyecto_doc::FORMULARIO['componentes'];
+        $campos = nucleo_proyecto::fields();
+        $v = static function(string $id) use ($datos): string {
+            return s((string) ($datos[$id] ?? ''));
+        };
+        $entrada = static function(string $id, string $label, bool $visible = true, int $filas = 3) use ($campos, $v): string {
+            $c = $campos[$id];
+            $ph = $c['ayuda'] !== '' ? ' placeholder="' . s($c['ayuda']) . '"' : '';
+            $lab = '<label class="form-label small fw-medium' . ($visible ? '' : ' visually-hidden') . '" for="p_' . $id . '">' . s($label)
+                . '</label>';
+            $largo = $c['parrafo'] ? nucleo_proyecto::LARGO_PARRAFO : nucleo_proyecto::LARGO_TEXTO;
+            return $lab . ($c['parrafo'] ? '<textarea class="form-control form-control-sm" rows="' . $filas . '" id="p_' . $id . '" name="'
+                . $id . '" maxlength="' . $largo . '"' . $ph . '>' . $v($id) . '</textarea>'
+                : '<input type="text" class="form-control form-control-sm" id="p_' . $id . '" name="' . $id . '" maxlength="' . $largo
+                . '" value="' . $v($id) . '"' . $ph . '>');
+        };
+        $abrir = static function(string $comp) use ($doc): string {
+            return '<div class="card mb-3" id="comp-' . $comp . '"><div class="card-body"><h3 class="h5">' . $comp . '. ' . s($doc[$comp]['titulo'])
+                . '</h3>' . ($doc[$comp]['instruccion'] !== '' ? '<p class="small text-muted">' . s($doc[$comp]['instruccion']) . '</p>' : '');
+        };
+        $cerrar = static function(string $comp) use ($doc): string {
+            return ($doc[$comp]['apoyo'] !== '' ? '<p class="small text-muted mt-2 mb-0"><strong>Apoyo:</strong> ' . s($doc[$comp]['apoyo'])
+                . '</p>' : '') . '</div></div>';
+        };
+        $html = '<p class="small">' . s(nucleo_proyecto_doc::FORMULARIO['intro']) . '</p>';
+
+        // A y B: filas de rotulo y respuesta.
+        $html .= $abrir('A');
+        foreach (nucleo_proyecto::A as $id) {
+            $html .= '<div class="mb-2">' . $entrada($id, $campos[$id]['label']) . '</div>';
+        }
+        $html .= $cerrar('A') . $abrir('B');
+        foreach (nucleo_proyecto::B as $id) {
+            $html .= '<div class="mb-2">' . $entrada($id, $campos[$id]['label']) . '</div>';
+        }
+        $html .= '<p class="small fw-medium mb-1 mt-3">' . s($doc['B']['tablas'][1][0][1]) . '</p>';
+        foreach (nucleo_proyecto::CRITERIOS as $k) {
+            $html .= '<div class="input-group input-group-sm mb-2"><span class="input-group-text">' . $k . '</span>'
+                . str_replace('class="form-label small fw-medium visually-hidden"', 'class="visually-hidden"',
+                    $entrada('b_crit_' . $k, $campos['b_crit_' . $k]['label'], false)) . '</div>';
+        }
+        $html .= $cerrar('B');
+
+        // C: secuencia por filas.
+        $cab = $doc['C']['tablas'][0][0];
+        $html .= $abrir('C');
+        for ($i = 1; $i <= nucleo_proyecto::FILAS_C; $i++) {
+            $html .= '<div class="border rounded p-2 mb-2' . ($i > 4 ? ' bg-light' : '') . '"><div class="row g-2"><div class="col-md-2">'
+                . '<label class="form-label small fw-medium" for="p_c' . $i . '_momento">' . s($cab[0]) . '</label><select class="form-select '
+                . 'form-select-sm" id="p_c' . $i . '_momento" name="c' . $i . '_momento"><option value="">—</option>';
+            foreach (nucleo_proyecto::MOMENTOS as $m => $txt) {
+                $html .= '<option value="' . $m . '"' . (($datos['c' . $i . '_momento'] ?? '') === $m ? ' selected' : '') . '>' . $txt . '</option>';
+            }
+            $html .= '</select></div><div class="col-md-4">' . $entrada('c' . $i . '_actividad', $cab[1], true, 2) . '</div><div class="col-md-2">'
+                . $entrada('c' . $i . '_recursos', $cab[2]) . '</div><div class="col-md-2">' . $entrada('c' . $i . '_tiempo', $cab[3])
+                . '</div><div class="col-md-2">' . $entrada('c' . $i . '_criterio', $cab[4]) . '</div></div></div>';
+        }
+        $html .= '<div class="mt-2">' . $entrada('c_justificacion', $campos['c_justificacion']['label'], true, 5) . '</div>' . $cerrar('C');
+
+        // D: estrategias y aporte.
+        $cab = $doc['D']['tablas'][0][0];
+        $html .= $abrir('D');
+        for ($i = 1; $i <= nucleo_proyecto::FILAS_D; $i++) {
+            $html .= '<div class="border rounded p-2 mb-2' . ($i > 2 ? ' bg-light' : '') . '"><div class="row g-2"><div class="col-md-3">'
+                . $entrada('d' . $i . '_estrategia', $cab[0]) . '</div><div class="col-md-5">' . $entrada('d' . $i . '_condiciones', $cab[1], true, 2)
+                . '</div><div class="col-md-4">' . $entrada('d' . $i . '_pertinencia', $cab[2], true, 2) . '</div></div></div>';
+        }
+        $html .= '<div class="row g-2 mt-1">';
+        foreach (nucleo_proyecto::D_APORTE as $id) {
+            $html .= '<div class="col-md-4">' . $entrada($id, $campos[$id]['label']) . '</div>';
+        }
+        $html .= '</div>' . $cerrar('D');
+
+        // E: por criterio y elementos.
+        $cab = $doc['E']['tablas'][0][0];
+        $html .= $abrir('E');
+        foreach (nucleo_proyecto::CRITERIOS as $k) {
+            $html .= '<div class="border rounded p-2 mb-2' . ($k === 'd' ? ' bg-light' : '') . '"><div class="row g-2"><div class="col-md-1 '
+                . 'fw-bold pt-md-4">' . s($cab[0]) . ' ' . $k . '</div><div class="col-md-5">' . $entrada('e_' . $k . '_evidencia', $cab[1], true, 2)
+                . '</div><div class="col-md-3">' . $entrada('e_' . $k . '_instrumento', $cab[2]) . '</div><div class="col-md-3">'
+                . $entrada('e_' . $k . '_momento', $cab[3]) . '</div></div></div>';
+        }
+        foreach (nucleo_proyecto::E as $id) {
+            $html .= '<div class="mb-2 mt-2">' . $entrada($id, $campos[$id]['label']) . '</div>';
+        }
+        $html .= $cerrar('E') . $abrir('F');
+        foreach (nucleo_proyecto::F as $id) {
+            $html .= '<div class="mb-2">' . $entrada($id, $campos[$id]['label']) . '</div>';
+        }
+        $html .= $cerrar('F');
+
+        // G: autoevaluacion con la rubrica y archivo complementario.
+        $html .= $abrir('G');
+        foreach (nucleo_proyecto_doc::RUBRICA as $c => $r) {
+            $falta = in_array('g' . $c, $faltan, true);
+            $html .= '<fieldset class="border rounded p-2 mb-2' . ($falta ? ' nucleo-falta' : '') . '"><legend class="fs-6 fw-medium mb-1 '
+                . 'float-none w-auto px-1">' . $c . '. ' . s($r['nombre']) . '</legend><div class="d-flex flex-wrap gap-3 mb-1">';
+            foreach ([4, 3, 2, 1] as $n) {
+                $html .= '<div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="g' . $c . '" id="p_g' . $c
+                    . '_' . $n . '" value="' . $n . '"' . ((int) ($datos['g' . $c] ?? 0) === $n ? ' checked' : '') . '><label class="form-check-label '
+                    . 'small" for="p_g' . $c . '_' . $n . '">' . nucleo_pdp::NIVELES_RUBRICA[$n] . '</label></div>';
+            }
+            $html .= '</div><details class="small mb-1"><summary>' . get_string('nc_proy_descriptores', 'local_chatbot') . '</summary><ul class="mb-1">';
+            foreach ([4, 3, 2, 1] as $n) {
+                $html .= '<li><strong>' . nucleo_pdp::NIVELES_RUBRICA[$n] . ':</strong> ' . s($r['niveles'][$n]) . '</li>';
+            }
+            $html .= '</ul></details>' . $entrada('g' . $c . '_com', $campos['g' . $c . '_com']['label']) . '</fieldset>';
+        }
+        $html .= '<div class="border rounded p-2 mt-3"><p class="small fw-medium mb-1">' . s($campos['g_archivo']['label']) . '</p>';
+        if ($archivo) {
+            $html .= '<p class="small mb-1">' . get_string('nc_proy_archivo_actual', 'local_chatbot') . ' <a href="' . s($archivourl) . '">'
+                . s($archivo->get_filename()) . '</a> <span class="form-check form-check-inline ms-2"><input class="form-check-input" '
+                . 'type="checkbox" name="quitar_archivo" value="1" id="p_quitar"><label class="form-check-label" for="p_quitar">'
+                . get_string('nc_proy_archivo_quitar', 'local_chatbot') . '</label></span></p>';
+        }
+        $html .= '<label class="form-label small" for="p_archivo">' . get_string('nc_proy_archivo_subir', 'local_chatbot') . '</label>'
+            . '<input type="file" class="form-control form-control-sm mb-2" id="p_archivo" name="archivo" '
+            . 'accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.webp">' . $entrada('g_archivo', get_string('nc_proy_archivo_desc', 'local_chatbot'))
+            . '</div>' . $cerrar('G');
+        return $html;
+    }
+
+    /**
      * Sintesis de evidencia del PDP: las ocho dimensiones con el resultado de cada fuente y la brecha (documento 5, 3.1 y 7.1).
      *
      * @param array $evidencia De nucleo_pdp::evidence().

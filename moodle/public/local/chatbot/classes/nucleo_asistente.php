@@ -28,7 +28,7 @@ class nucleo_asistente {
     const ERROR = 'error';
 
     /** @var array Tipo de pagina => [tarea de la libreria, bloque de la pestana del prompt maestro]. */
-    const TIPOS = ['bienvenida' => ['n1', 'p1'], 'diagnostico' => ['n2', 'p2'], 'pdp' => ['n5', 'p5']];
+    const TIPOS = ['bienvenida' => ['n1', 'p1'], 'diagnostico' => ['n2', 'p2'], 'proyecto' => ['n4', 'p4'], 'pdp' => ['n5', 'p5']];
 
     /** @var string[] Paginas de apoyo de una meta del PDP (ref = id de la meta) y la realimentacion del desafio. */
     const APOYOS = ['microcapsula', 'casobreve', 'desafio', 'desafiofb'];
@@ -55,6 +55,28 @@ class nucleo_asistente {
             . '- La pestaña 2 ya quedó habilitada con la ficha completa: invite a responder el diagnóstico, sin decir que se '
             . 'habilita al confirmar esta página.' . "\n"
             . '- Extensión: no más de 300 palabras.',
+        'proyecto' => '- Responda SOLO con un objeto JSON, sin texto antes ni después, con esta forma: {"criterios": {"1": {"nivel": 3, '
+            . '"fortaleza": "…", "aspecto": "…", "porque": "…", "accion": "…", "vinculo": "…"}, "2": {…}, …, "7": {…}}, "sintesis": "…", '
+            . '"contraste": "…", "cambios": "…"}.' . "\n"
+            . '- «nivel»: entero de 1 a 4 (inicial 1, en desarrollo 2, logrado 3, destacado 4), según la rúbrica del documento 4.3 '
+            . '(sección 1), sus indicadores (sección 2) y sus reglas de aplicación (sección 3). Calibre su juicio con el ejemplo del '
+            . 'documento 4.4. Si la evidencia queda entre dos niveles, asigne el menor y diga en «aspecto» qué falta para el siguiente.' . "\n"
+            . '- «fortaleza», «aspecto», «porque» y «accion» son los campos del formato estándar (documento 4.3, cuadro 4.2): una o dos '
+            . 'frases cada uno; en «fortaleza», la parte del formulario donde se observa; en «accion», un ajuste concreto y viable con '
+            . 'la unidad de la ruta que lo apoya. En el nivel destacado, «aspecto» y «porque» van con «—».' . "\n"
+            . '- «vinculo»: solo si el nivel es 1 o 2, la meta o el apoyo que sugiere para el PDP, en pocas palabras (por ejemplo, '
+            . '«meta sobre realimentación individual por criterio»); la plataforma agrega la dimensión y la prioridad. Con nivel 3 o 4, '
+            . 'déjelo vacío.' . "\n"
+            . '- «sintesis»: dos o tres frases sobre las principales fortalezas y la prioridad de mejora, sin puntaje. El puntaje, el '
+            . 'nivel de integración, la tabla de síntesis, las brechas para el PDP y el siguiente paso los calcula y los muestra la '
+            . 'plataforma.' . "\n"
+            . '- «contraste»: si sus niveles difieren de la autoevaluación, explique las diferencias con la evidencia y con respeto, en '
+            . 'especial las que deciden si un criterio pasa al PDP (regla 9). Si no difieren, déjelo vacío.' . "\n"
+            . '- «cambios»: solo en una versión revisada, qué criterios cambiaron de nivel respecto de la evaluación anterior (que va '
+            . 'abajo) y por qué (regla 10). En la primera entrega, vacío.' . "\n"
+            . '- Un componente vacío deja su criterio en el nivel inicial (regla 2): la plataforma lo aplica y lo señala.' . "\n"
+            . '- Use la marca [REVISAR: motivo] según las reglas 7 y 8 de la pauta, dentro de los textos.' . "\n"
+            . '- En un ajuste, vuelva a evaluar solo el criterio que la solicitud menciona y devuelva igual los demás.',
         'pdp' => '- Responda SOLO con un objeto JSON, sin texto antes ni después, con esta forma: {"metas": [{"dimension": "D8", '
             . '"meta": "…", "evidencia": "…", "plazo": "Semana 4"}], "fortalezas": {"D2": "una frase"}}.' . "\n"
             . '- Formule una meta por cada dimensión de «METAS QUE DEBE FORMULAR», en ese orden, como las metas bien construidas de '
@@ -258,7 +280,10 @@ class nucleo_asistente {
         if (isset($c['unidad'])) {
             $datos[] = (string) $c['unidad'];
         }
-        foreach (['pdp' => 'EVIDENCIA Y PLAN DEL PDP:', 'meta' => 'META QUE APOYA ESTA PÁGINA:',
+        foreach (['proyecto' => 'FORMULARIO DEL PROYECTO (componentes A a F):',
+                'autoevaluacion' => 'AUTOEVALUACIÓN DE LA PERSONA (componente G):',
+                'anterior' => 'EVALUACIÓN DE LA VERSIÓN ANTERIOR (para indicar los cambios de nivel):',
+                'pdp' => 'EVIDENCIA Y PLAN DEL PDP:', 'meta' => 'META QUE APOYA ESTA PÁGINA:',
                 'desafio' => 'DESAFÍO PROPUESTO (con sus criterios de logro):', 'entrega' => 'ENTREGA DE LA PERSONA:'] as $k => $titulo) {
             if (isset($c[$k])) {
                 $datos[] = $titulo;
@@ -456,6 +481,7 @@ class nucleo_asistente {
         $huella = [$fila->tipo, (int) $perfil->version];
         $nivel = '';
         $base = '';
+        $adjuntos = [];
         if ($fila->tipo === 'bienvenida') {
             $c['calendario'] = self::calendar_text(nucleo_perfil::calendar((string) ($perfil->data['p12'] ?? '')));
         } else {
@@ -473,6 +499,14 @@ class nucleo_asistente {
                 $tarea[0] = $r['tarea'];
             } else if ($fila->tipo === 'diagnostico') {
                 $c['diagnostico'] = pseudonymizer::scrub(nucleo_diagnostico::to_text($diag->result, $diag->data));
+            } else if ($fila->tipo === 'proyecto') {
+                $r = self::project_context($fila);
+                if (isset($r['error'])) {
+                    return [self::ERROR, ['error' => $r['error']]];
+                }
+                $c = array_merge($c, $r['c']);
+                $adjuntos = $r['adjuntos'];
+                $huella[] = $base = $r['huella'];
             } else {
                 $c['unidad'] = self::unit_text($unidad, $diag->result);
                 $nivel = nucleo_diagnostico::unit_level($diag->result, $unidad);
@@ -487,7 +521,7 @@ class nucleo_asistente {
             }
         }
         $libreria = kb_router::select_known(kb_store::documents(kb_store::AMBITO_NUCLEO), $tarea[0], null)['texto'];
-        $contenido = [['role' => 'user', 'parts' => exante::request_parts(self::build_prompt($fila->tipo, $c), [], $libreria,
+        $contenido = [['role' => 'user', 'parts' => exante::request_parts(self::build_prompt($fila->tipo, $c), $adjuntos, $libreria,
             ux::on('libreriaruta'))]];
         $modelo = ai\provider_factory::get_configured_model();
         $resultado = exante::generate_steady($contenido, self::MAX_SEGUNDOS - 20, $modelo, false);
@@ -497,6 +531,19 @@ class nucleo_asistente {
         if ($fila->tipo === 'pdp') {
             // Metas redactadas en JSON: el codigo las guarda en cada meta y pide los apoyos.
             return self::apply_goals($fila, gemini_client::extract_text($resultado), $c['pedidas'] ?? [], (string) $modelo);
+        }
+        if ($fila->tipo === 'proyecto') {
+            // Niveles y textos en JSON: el codigo aplica la regla 2, suma, fija el nivel de integracion y arma la pagina.
+            $r = self::apply_evaluation($fila, gemini_client::extract_text($resultado), (array) ($diag->result['prioridades'] ?? []));
+            if ($r === null) {
+                return [self::ERROR, ['error' => 'ilegible']];
+            }
+            return [self::LISTO, ['contenido' => clean_text($r['html'], FORMAT_HTML), 'estructurado' => json_encode($r['eval'],
+                JSON_UNESCAPED_UNICODE), 'estado' => nucleo::BORRADOR, 'error' => null, 'nivel' => null,
+                'revisar' => centro_recursos::count_review_marks($r['html']), 'version' => (int) $fila->version + 1,
+                'huella' => sha1(implode('|', $huella)), 'contexto' => json_encode(['nota' => nucleo_perfil::context_note($perfil->data),
+                'perfilversion' => (int) $perfil->version, 'base' => $base], JSON_UNESCAPED_UNICODE), 'modelo' => (string) $modelo,
+                'promptversion' => self::PROMPT_VERSION . '/' . nucleo_prompt::HUELLA, 'timeaccepted' => 0]];
         }
         $markdown = diseno::clean_markdown(gemini_client::extract_text($resultado));
         if ($markdown === '') {
@@ -604,6 +651,71 @@ class nucleo_asistente {
             $c['entrega'] = pseudonymizer::scrub((string) $desafio->respuesta);
         }
         return ['c' => $c, 'tarea' => 'n5u' . $unidad];
+    }
+
+    /**
+     * Datos del pedido de la realimentacion del proyecto (una version enviada): el formulario y la autoevaluacion en texto
+     * seudonimizado, los componentes vacios, la evaluacion de la version anterior (en la revisada) y el archivo complementario.
+     *
+     * @param \stdClass $fila Pagina «proyecto» (ref = id de la version).
+     * @return array ['c' => datos, 'adjuntos' => partes, 'huella' => string] o ['error' => codigo].
+     */
+    private static function project_context(\stdClass $fila): array {
+        global $DB;
+        $v = $DB->get_record('local_chatbot_nucleo_proyecto', ['id' => (int) $fila->ref, 'userid' => (int) $fila->userid]);
+        if (!$v || $v->estado === nucleo::BORRADOR) {
+            return ['error' => 'sinproyecto'];
+        }
+        $datos = (array) json_decode((string) $v->datos, true);
+        $texto = 'Versión ' . (int) $v->version . ($v->version > 1 ? ' (versión revisada)' : ' (primera entrega)') . ".\n"
+            . nucleo_proyecto::to_text($datos);
+        $faltan = nucleo_proyecto::missing_components($datos);
+        if ($faltan) {
+            $texto .= "\nCOMPONENTES VACÍOS (sus criterios quedan en el nivel inicial, regla 2): criterios " . implode(', ', $faltan) . '.';
+        }
+        $c = ['proyecto' => pseudonymizer::scrub($texto), 'autoevaluacion' => pseudonymizer::scrub(nucleo_proyecto::self_text($datos))];
+        if ((int) $v->version > 1) {
+            $previa = $DB->get_record('local_chatbot_nucleo_proyecto', ['userid' => (int) $fila->userid, 'courseid' => (int) $fila->courseid,
+                'version' => (int) $v->version - 1]);
+            $ev = $previa ? (array) json_decode((string) $previa->evaluacion, true) : [];
+            $lineas = [];
+            foreach ((array) ($ev['criterios'] ?? []) as $k => $x) {
+                $lineas[] = '- ' . $k . '. ' . (nucleo_proyecto_doc::RUBRICA[$k]['nombre'] ?? '') . ': '
+                    . (nucleo_pdp::NIVELES_RUBRICA[(int) $x['nivel']] ?? '') . ' (' . (int) $x['nivel'] . ')' . (trim((string) $x['aspecto']) !== ''
+                    && $x['aspecto'] !== '—' ? '. Aspecto a mejorar: ' . $x['aspecto'] : '');
+            }
+            $c['anterior'] = $lineas ? implode("\n", $lineas) : '(sin evaluación anterior)';
+        }
+        $f = nucleo_proyecto::file((int) $v->id);
+        return ['c' => $c, 'adjuntos' => nucleo_proyecto::file_parts((int) $v->id, (string) ($datos['g_archivo'] ?? '')),
+            'huella' => sha1((string) $v->datos . ($f ? $f->get_contenthash() : ''))];
+    }
+
+    /**
+     * Aplica la evaluacion del asistente a la version: regla 2, puntaje, nivel de integracion y pagina de realimentacion.
+     *
+     * @param \stdClass $fila Pagina «proyecto».
+     * @param string|null $texto Respuesta del modelo (JSON).
+     * @param string[] $prioridades Prioridades del diagnostico.
+     * @return array|null ['eval' => evaluacion, 'html' => pagina] o null si la respuesta no se puede leer.
+     */
+    private static function apply_evaluation(\stdClass $fila, ?string $texto, array $prioridades): ?array {
+        global $DB;
+        $eval = nucleo_proyecto::parse_evaluation($texto);
+        $v = $DB->get_record('local_chatbot_nucleo_proyecto', ['id' => (int) $fila->ref]);
+        if ($eval === null || !$v) {
+            return null;
+        }
+        $datos = (array) json_decode((string) $v->datos, true);
+        $eval = nucleo_proyecto::apply_rules($eval, $datos);
+        nucleo_proyecto::save_evaluation((int) $v->id, $eval);
+        $anterior = null;
+        if ((int) $v->version > 1) {
+            $previa = $DB->get_record('local_chatbot_nucleo_proyecto', ['userid' => (int) $v->userid, 'courseid' => (int) $v->courseid,
+                'version' => (int) $v->version - 1]);
+            $anterior = $previa ? (array) json_decode((string) $previa->evaluacion, true) : null;
+        }
+        return ['eval' => $eval, 'html' => nucleo_proyecto::feedback_html($eval, $datos, (int) $v->version, $anterior, $prioridades)];
     }
 
     /**
