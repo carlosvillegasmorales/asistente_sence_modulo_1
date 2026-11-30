@@ -54,14 +54,7 @@ class nucleo_setup {
     public static function target_sections(array $secciones): array {
         ksort($secciones);
         $salida = [];
-        foreach (self::PATRONES as $n => $patron) {
-            $inicio = null;
-            foreach ($secciones as $num => $s) {
-                if (strpos(self::normalize((string) $s['name']), $patron) === 0) {
-                    $inicio = (int) $num;
-                    break;
-                }
-            }
+        foreach (self::tab_sections($secciones) as $n => $inicio) {
             if ($inicio === null) {
                 $salida[$n] = null;
                 continue;
@@ -78,6 +71,28 @@ class nucleo_setup {
                 $ultima = (int) $num;
             }
             $salida[$n] = $ultima;
+        }
+        return $salida;
+    }
+
+    /**
+     * Seccion de cada pestana (la que lleva su nombre): es la que se restringe (Especificacion TI, seccion 2: «Se habilita
+     * cuando…») y la que recibe la actividad de su hito. Funcion pura.
+     *
+     * @param array $secciones numero => ['name' => string, 'level' => int].
+     * @return array 1..6 => numero de seccion o null si el curso no tiene esa pestana.
+     */
+    public static function tab_sections(array $secciones): array {
+        ksort($secciones);
+        $salida = [];
+        foreach (self::PATRONES as $n => $patron) {
+            $salida[$n] = null;
+            foreach ($secciones as $num => $s) {
+                if (strpos(self::normalize((string) $s['name']), $patron) === 0) {
+                    $salida[$n] = (int) $num;
+                    break;
+                }
+            }
         }
         return $salida;
     }

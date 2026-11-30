@@ -42,6 +42,10 @@ proveedor de IA, las claves de los servidores, las personas y su avance.
    php local/chatbot/cli/configurar_nucleo.php --curso=ID --simular
    php local/chatbot/cli/configurar_nucleo.php --curso=ID --encender --modulo2=ID_M2 --modulo3=ID_M3
    ```
+   Además de los botones y los ajustes, crea las **condiciones de habilitación** de la Especificación TI §2: cinco actividades
+   ocultas (`NC-PASO-*`) que el plugin marca solo, la restricción de acceso de las pestañas 2 a 6 y la finalización del curso.
+   Para retirarlas: `--sin-condiciones`. Las restricciones no se ven con una cuenta de administración o de profesorado con
+   edición: revisarlas con una cuenta de estudiante.
    **Correrlo de nuevo después de restaurar el curso.**
 
 ## Qué hace cada pestaña

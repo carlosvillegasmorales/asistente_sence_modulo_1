@@ -1,5 +1,23 @@
 # Changelog
 
+## M1-v1.46.0 (2026-11-30)
+
+**Núcleo: condiciones de habilitación de las pestañas del curso** (Especificación TI, §2: «La habilitación se configura con las
+condiciones de finalización y las restricciones de acceso de Moodle»). Hasta ahora el orden se respetaba solo dentro de la página
+del asistente; en el curso, todas las pestañas se veían desde el primer día. Versión `2026113016`, sin cambios en la base.
+
+- Mismo mecanismo que el puente del Módulo 1 anterior (`classes/nucleo_bridge.php`): cinco actividades ocultas en la portada,
+  con finalización manual que marca el plugin (`NC-PASO-PERFIL`, `-DIAG`, `-RUTA`, `-PROY`, `-PDP`). Cada pestaña se abre con el
+  hito anterior: la 2 con la ficha completa y las condiciones aceptadas, la 3 con el diagnóstico, la 4 con el quiz de la unidad 4
+  (los cuatro quizzes), la 5 con la realimentación del proyecto y la 6 con el PDP validado. La finalización del curso exige los
+  cinco hitos. La pestaña 1 queda siempre abierta y el orden de las unidades dentro de la 3 lo sigue llevando el asistente (§7.2).
+- `nucleo.php` deja el curso al día al cargar (`nucleo_bridge::sync()`): marca lo cumplido y desmarca lo que dejó de estarlo.
+- `configurar_nucleo.php` crea las actividades, pone la restricción de cada pestaña (conservando las condiciones que el cliente
+  hubiera puesto), la finalización del curso y pone al día a las personas ya inscritas; `--sin-condiciones` lo retrocede.
+- No se agregan el cierre por fecha ni la matrícula automática en el Módulo 2 del Módulo 1 anterior: los documentos del Núcleo
+  no los piden. El diagnóstico sigue con un solo envío (§3).
+- Verificador nuevo `cli/verificar_nucleo_condiciones.php`.
+
 ## M1-v1.45.0 (2026-11-30)
 
 **Núcleo a la par de los Módulos 2 y 3, como piden los documentos del cliente.** Versión `2026113015`, sin cambios en la base.

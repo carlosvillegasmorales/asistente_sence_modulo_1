@@ -2763,6 +2763,13 @@ $string['nc_tablero_items_titulo'] = 'Errores recurrentes por ítem (primer inte
 $string['nc_tablero_items_nota'] = 'Personas que eligieron una alternativa incorrecta ÷ personas que respondieron, por posición del ítem: cada posición conserva su criterio y su tipo.';
 $string['nc_tablero_item'] = 'Ítem';
 $string['nc_tablero_unidad_col'] = 'Unidad';
+// Nucleo: hitos que abren las pestanas del curso (Especificacion TI, seccion 2; v1.46.0). Moodle los nombra en la restriccion.
+$string['nc_paso_perfil'] = 'Ficha de perfil completa y condiciones de uso aceptadas';
+$string['nc_paso_diagnostico'] = 'Diagnóstico autoaplicado enviado';
+$string['nc_paso_ruta'] = 'Ruta formativa base completa (quiz de las cuatro unidades)';
+$string['nc_paso_proyecto'] = 'Realimentación del proyecto integrador publicada';
+$string['nc_paso_pdp'] = 'Plan de desarrollo profesional validado';
+$string['nc_paso_desc'] = 'Se marca sola cuando usted completa este paso en el asistente, y abre la pestaña siguiente del curso.';
 // Nucleo: tablero con el mismo panel de los Modulos 2 y 3 y productos editables (v1.45.0).
 $string['nc_tablero_sub_mio'] = 'Su avance en el módulo, sus resultados y lo que tiene pendiente.';
 $string['nc_tablero_sub_programa'] = 'Resultados agregados de las personas del curso, para coordinar el módulo.';

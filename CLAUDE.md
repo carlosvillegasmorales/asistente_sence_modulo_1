@@ -292,6 +292,13 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   `&editarpag=ID`, porque `&editar` ya abre la ficha de la pestaña 1). Una sección editable se guarda en HTML: para saber si está
   vacía o mandarla al asistente usar `plain_text()` / `response_for_prompt()`, nunca `trim()`. Verificador
   `verificar_nucleo_paridad.php`.
+  Desde v1.46.0, **condiciones de habilitación del curso** (Especificación TI §2): `classes/nucleo_bridge.php`, mismo patrón que
+  `course_bridge` del Módulo 1 anterior. Cinco actividades URL **ocultas en la portada** (`visibleoncoursepage = 0`, necesita
+  `allowstealth`) con finalización manual: `NC-PASO-PERFIL`, `-DIAG`, `-RUTA`, `-PROY`, `-PDP`; cada una abre la pestaña siguiente
+  (restricción de la sección, `availability_with()` conserva las condiciones del cliente) y la finalización del curso exige las
+  cinco. `nucleo.php` llama a `sync()` al cargar. Las crea `configurar_nucleo.php` (que además pone al día a las personas
+  inscritas; `--sin-condiciones` retrocede). Quien ignora restricciones (admin, profesorado con edición) ve todas las pestañas:
+  revisar con una cuenta de estudiante. Verificador `verificar_nucleo_condiciones.php`.
   Desde v1.43.0 (Fase 6b): **el tablero sigue la «Propuesta de dashboard del Módulo 1» del cliente** (documento 9 en
   `docs/Dashboar y otros/`): `tablero_nucleo` (+ `tablero_nucleo.php?courseid=ID&vista=mio|programa|agente`) con el patrón
   `facts()` → `program()` (grupos A–F, `filter()` y `visible()`: con un filtro de menos de cinco personas no se muestra nada),

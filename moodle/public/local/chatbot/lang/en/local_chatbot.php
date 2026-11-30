@@ -2761,6 +2761,13 @@ $string['nc_tablero_items_titulo'] = 'Recurring errors by item (first attempt)';
 $string['nc_tablero_items_nota'] = 'People who chose an incorrect option ÷ people who answered, by item position: each position keeps its criterion and type.';
 $string['nc_tablero_item'] = 'Item';
 $string['nc_tablero_unidad_col'] = 'Unit';
+// Core: milestones that open the course tabs (IT Specification, section 2; v1.46.0). Moodle names them in the restriction.
+$string['nc_paso_perfil'] = 'Profile form completed and terms of use accepted';
+$string['nc_paso_diagnostico'] = 'Self-assessment diagnostic submitted';
+$string['nc_paso_ruta'] = 'Core learning path completed (quiz of the four units)';
+$string['nc_paso_proyecto'] = 'Integrating project feedback published';
+$string['nc_paso_pdp'] = 'Professional development plan validated';
+$string['nc_paso_desc'] = 'It is marked automatically when you complete this step in the assistant, and opens the next course tab.';
 // Core: dashboard with the same panel as Modules 2 and 3 and editable products (v1.45.0).
 $string['nc_tablero_sub_mio'] = 'Your progress in the module, your results and what is pending.';
 $string['nc_tablero_sub_programa'] = 'Aggregated results of the people in the course, to coordinate the module.';

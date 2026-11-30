@@ -1,5 +1,12 @@
 # Estado del trabajo — actualizado 30-11-2026
 
+> **30-11 (4) → `M1-v1.46.0`: condiciones de habilitación de las pestañas del curso del Núcleo** (Especificación TI §2), con el
+> mismo mecanismo del Módulo 1 anterior: actividades ocultas `NC-PASO-*` que el plugin completa y restricciones de acceso por
+> pestaña; finalización del curso con los cinco hitos. Por decisión del usuario, solo lo que piden los documentos: sin cierre
+> por fecha ni matrícula automática en el Módulo 2, y el diagnóstico con un solo envío. Cuenta de estudiante `nucleo.estudiante`
+> en el curso 25 del VPS propio con la ruta base recorrida por la IA real, para que el usuario siga desde el proyecto. Pestaña 6
+> enlazada a los Módulos 2 y 3 en los dos VPS (propio: 18 y 19; cliente: 4 y 5).
+
 > **30-11 (3) → Núcleo encendido en el curso 10 del cliente y `M1-v1.45.0` (a la par de los Módulos 2 y 3).** En el VPS del
 > cliente (con su autorización, dada por el usuario): librería del ámbito `nucleo` cargada (18 documentos), botones al final de
 > las seis pestañas, chat flotante oculto, pestaña 6 enlazada a los cursos 4 (Módulo 2) y 5 (Módulo 3) e interruptor `nucleo`

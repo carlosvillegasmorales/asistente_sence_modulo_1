@@ -397,6 +397,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
 }
 
 // --- Estado y pantalla ---
+// El curso refleja los hitos de la persona: sus actividades NC-PASO-* abren las pestanas (Especificacion TI, seccion 2). Cada
+// accion de esta pagina termina en una recarga, asi que el curso queda al dia apenas se cumple un hito.
+\local_chatbot\nucleo_bridge::sync((int) $USER->id, $courseid);
 $estado = ruta_nucleo::state($USER->id, $courseid);
 if ($pestana < 1 || $pestana > 6) {
     $pestana = (int) ruta_nucleo::model($estado)['siguiente'][2];
