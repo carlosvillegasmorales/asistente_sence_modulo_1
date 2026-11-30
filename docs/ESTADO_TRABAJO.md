@@ -4,8 +4,11 @@
 > opción A de la Especificación TI §7.1, que es una decisión para TI y no esperaba al cliente. Quiz interactivo de diez ítems por
 > persona, con realimentación inmediata por alternativa; el primer intento completa la unidad y alimenta el PDP; GIFT opcional;
 > «errores recurrentes por ítem» en el tablero. Antes, la rama se unió a `main` (PR #1, las tres ramas de GitHub en `019eb428c`).
-> **Falta:** desplegarlo en el VPS propio y probarlo con la IA real (no se pudo en esta sesión: hace falta la contraseña del VPS),
-> la revisión visual y, con autorización del cliente, el curso 10.
+> **Desplegada en los dos VPS el 30-11** (los dos en `M1-v1.44.0`, igual que `main`; respaldos `*-antes-v1.44.0` en
+> `/opt/moodle_project/respaldos_plugin/` y `/root/respaldos_plugin/`). En el cliente el Núcleo llega **apagado** (interruptor
+> `nucleo`, `nucleocursos` vacío; doce tablas creadas) y los Módulos 1 anterior, 2 y 3 siguen igual. Probado en el VPS propio
+> con la IA real: quiz de la unidad 2 en 66 s, conforme (aviso de términos absolutos en dos alternativas; citas de EDECOMP del
+> documento de referencia). **Falta:** la revisión visual y, con autorización del cliente, encender el Núcleo en el curso 10.
 
 > **30-11 → nuevo Módulo 1 «Núcleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras», `M1-v1.36.0` a
 > `M1-v1.43.0` en la rama `modulo1-nucleo`** (sin subir a GitHub; desplegada solo en el VPS propio, curso 25; el VPS del cliente

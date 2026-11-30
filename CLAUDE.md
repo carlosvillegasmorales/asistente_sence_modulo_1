@@ -428,6 +428,12 @@ dándola por fallida), instalar, y si la versión en base no calza con la
 esperada, revertir automáticamente. Nunca borrar una carpeta montada de
 Docker para revertir — reemplazar su contenido con rsync/copia; borrar el
 punto de montaje ya rompió el bind mount una vez y tumbó el sitio.
+En el VPS del cliente (sin Docker; PHP como `nginx`) los comandos de PHP se corren
+**desde un directorio que `nginx` pueda leer** (`cd /tmp && runuser -u nginx -- php …`):
+desde `/root`, `setup.php` imprime `chdir(): Permission denied` y ese aviso se pegó
+a la versión leída de la base, así que el despliegue de la v1.44.0 (30-11) la dio
+por fallida y dejó el sitio en mantenimiento hasta terminarlo a mano. Buscar la
+versión con una marca (`echo "VERSION=".…`), no tomar la última línea de la salida.
 
 **Avisos de seguridad del sistema.** CVE = número de una falla conocida; «EXPLOTADA»/KEV = ya se usa en ataques
 reales. Prioridad: explotadas, luego severidad alta, luego el resto. Se aplican con `dnf upgrade -y <paquete>` en cada
