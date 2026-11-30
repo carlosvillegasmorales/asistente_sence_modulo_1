@@ -1,5 +1,11 @@
 # Changelog
 
+## M1-v1.46.3 (2026-11-30)
+
+**Núcleo: el pie de las páginas, parejo.** El enlace al tablero se veía como un botón gris chico al lado de «Regresar al curso».
+Ahora es la versión secundaria del mismo botón (mismo tamaño y forma, fondo blanco y borde morado, con ícono), alineado con él
+(`.chatbot-pie-botones`, `.chatbot-backbtn-sec`), y dice «Ver mi avance». Versión `2026113019`, solo presentación.
+
 ## M1-v1.46.2 (2026-11-30)
 
 **Núcleo: los resultados de los Módulos 2 y 3 llegan al PDP sin esperar a que la persona vuelva** (Especificación TI, §4 flujo 9

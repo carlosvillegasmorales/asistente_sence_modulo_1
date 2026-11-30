@@ -3679,6 +3679,29 @@ body.local-chatbot-dash-page #page-header {
     line-height: 1;
 }
 
+/* Pie de las paginas del Nucleo: «Regresar al curso» y el tablero, alineados y del mismo tamano. */
+.chatbot-pie-botones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 24px 0 24px 0;
+}
+
+/* Version secundaria del boton (enlace al tablero): mismo tamano y forma, fondo blanco y borde del color principal. */
+.chatbot-backbtn.chatbot-backbtn-sec {
+    background: #FFFFFF;
+    color: #4338CA;
+    box-shadow: none;
+}
+
+.chatbot-backbtn.chatbot-backbtn-sec:hover,
+.chatbot-backbtn.chatbot-backbtn-sec:focus {
+    background: #EEF2FF;
+    border-color: #312E81;
+    color: #312E81;
+}
+
 /* Boton del aviso de etapa bloqueada. El tema tine los enlaces de una alerta (.alert-warning a) y
    dejaba el texto cafe sobre azul: colores propios, con mas especificidad que esa regla. */
 .alert .chatbot-gatebtn,

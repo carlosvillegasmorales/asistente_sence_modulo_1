@@ -1304,11 +1304,13 @@ if ($modelo['pasos'][$pestana]['locked']) {
     echo $OUTPUT->notification(get_string('nc_construccion', 'local_chatbot'), 'info');
 }
 
-echo '<div class="mt-4"><a class="chatbot-backbtn mb-4 me-2" href="' . $volver . '">'
+// Pie: «Regresar al curso» y el tablero, alineados y del mismo tamano (el tablero, en la version secundaria del boton).
+echo '<div class="chatbot-pie-botones"><a class="chatbot-backbtn" href="' . $volver . '">'
     . '<span class="chatbot-backbtn-arrow" aria-hidden="true">←</span>' . get_string('back_to_course_clear', 'local_chatbot')
-    . '</a>' . (\local_chatbot\ux::on('tableronucleo') ? '<a class="btn btn-outline-secondary mb-4" href="'
+    . '</a>' . (\local_chatbot\ux::on('tableronucleo') ? '<a class="chatbot-backbtn chatbot-backbtn-sec" href="'
     . (new moodle_url('/local/chatbot/tablero_nucleo.php', ['courseid' => $courseid]))->out() . '">'
-    . get_string('nc_tablero_ir', 'local_chatbot') . '</a>' : '') . '</div>';
+    . '<span class="chatbot-backbtn-arrow" aria-hidden="true">📊</span>' . get_string('nc_tablero_ir', 'local_chatbot') . '</a>' : '')
+    . '</div>';
 ?>
 <script>
 (function() {
