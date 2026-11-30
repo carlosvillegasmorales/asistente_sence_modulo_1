@@ -18,8 +18,9 @@
  * formulario A a G con archivo complementario, realimentacion de cada version (la IA asigna niveles y redacta; el codigo suma,
  * fija el nivel de integracion, el contraste y las brechas) y una version revisada. Pestana 5 (&meta=ID abre el apoyo de una meta): preferencia
  * de apoyo, PDP con la evidencia, las metas y los apoyos calculados por el codigo y redactados por el asistente, edicion,
- * aceptacion o descarte de cada meta, ajuste de una meta, entrega y realimentacion del desafio y validacion. Las pestanas 4
- * y 6 llegan en las fases siguientes del plan (docs/PLAN_MODULO1_NUEVO.md).
+ * aceptacion o descarte de cada meta, ajuste de una meta, entrega y realimentacion del desafio y validacion. Pestana 6:
+ * acceso a los Modulos 2 y 3, PDP vigente y propuestas de actualizacion por los resultados de esos modulos (se revisan al
+ * abrir la pagina; la persona las acepta, las edita o las descarta).
  * Toda pagina del asistente admite: confirmar o corregir cada marca [REVISAR], pedir un ajuste y confirmarla.
  *
  * @package local_chatbot
@@ -29,6 +30,7 @@ require_once(__DIR__ . '/../../config.php');
 
 use local_chatbot\centro_recursos;
 use local_chatbot\nucleo;
+use local_chatbot\nucleo_articulacion;
 use local_chatbot\nucleo_asistente;
 use local_chatbot\nucleo_diagnostico;
 use local_chatbot\nucleo_form;
@@ -182,6 +184,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
         $perfil = nucleo_perfil::get($USER->id, $courseid);
         nucleo_proyecto::submit($USER->id, $courseid, $perfil ? (int) $perfil->version : 0);
         redirect($url(4));
+    }
+
+    // Pestana 6: aceptar (con lo que la persona edito) o descartar una propuesta de actualizacion del PDP.
+    if ($action === 'artaceptar' || $action === 'artdescartar') {
+        if (ruta_nucleo::model(ruta_nucleo::state($USER->id, $courseid))['pasos'][6]['locked']) {
+            redirect($url(6));
+        }
+        $pid = optional_param('id', 0, PARAM_INT);
+        if ($action === 'artdescartar') {
+            $ok = nucleo_articulacion::discard($pid, $USER->id);
+            redirect($url(6), $ok ? get_string('nc_art_descartada', 'local_chatbot') : '', null, \core\output\notification::NOTIFY_INFO);
+        }
+        $metas = [];
+        $fase4 = [];
+        foreach (array_keys(\local_chatbot\nucleo_instrumento::DIMENSIONES) as $d) {
+            $k = strtolower($d);
+            if (optional_param($k . '_meta', null, PARAM_TEXT) !== null) {
+                $metas[$d] = ['meta' => optional_param($k . '_meta', '', PARAM_TEXT),
+                    'evidencia' => optional_param($k . '_evidencia', '', PARAM_TEXT), 'plazo' => optional_param($k . '_plazo', '', PARAM_TEXT)];
+            }
+            $dec = optional_param($k . '_decision', '', PARAM_ALPHA);
+            if ($dec !== '') {
+                $fase4[$d] = $dec;
+            }
+        }
+        $ok = nucleo_articulacion::accept($pid, $USER->id, $metas, $fase4);
+        redirect($url(6), get_string($ok ? 'nc_art_aceptada' : 'nc_art_no_aplicable', 'local_chatbot'), null,
+            $ok ? \core\output\notification::NOTIFY_SUCCESS : \core\output\notification::NOTIFY_WARNING);
     }
 
     // Pestana 5: el PDP (documento 5, seccion 5). Solo con la pestana abierta (proyecto realimentado).
@@ -983,6 +1013,133 @@ if ($modelo['pasos'][$pestana]['locked']) {
         // Registro de versiones.
         echo '<details class="mb-4"><summary class="fw-medium">' . get_string('nc_pdp_versiones_titulo', 'local_chatbot', count($pdp->versiones))
             . '</summary><div class="mt-2">' . \local_chatbot\nucleo_form::pdp_versions($pdp->versiones) . '</div></details>';
+    }
+} else if ($pestana === 6) {
+    // Articulacion con los Modulos 2 y 3 (documento 5, seccion 6): acceso a los modulos, PDP vigente y propuestas de
+    // actualizacion. Los resultados nuevos se revisan al abrir la pagina.
+    nucleo_articulacion::scan($USER->id, $courseid);
+    $pdp = nucleo_pdp::get($USER->id, $courseid);
+    $dimnombre = static function(string $d): string {
+        return $d . '. ' . (\local_chatbot\nucleo_instrumento::DIMENSIONES[$d] ?? '');
+    };
+
+    // 1. Acceso a los modulos.
+    echo '<div class="card mb-4" style="border-left: 4px solid #20639b;"><div class="card-body"><h3 class="h5">'
+        . get_string('nc_art_acceso_titulo', 'local_chatbot') . '</h3><p class="small">' . get_string('nc_art_acceso_ayuda', 'local_chatbot')
+        . '</p><div class="d-flex flex-wrap gap-2">';
+    foreach (['nucleom2curso' => 'nc_art_ir_m2', 'nucleom3curso' => 'nc_art_ir_m3'] as $ajuste => $rotulo) {
+        $cid = (int) get_config('local_chatbot', $ajuste);
+        if ($cid > 0 && $cid !== (int) SITEID && $DB->record_exists('course', ['id' => $cid])) {
+            echo '<a class="btn btn-primary" href="' . (new moodle_url('/course/view.php', ['id' => $cid]))->out() . '">'
+                . get_string($rotulo, 'local_chatbot') . '</a>';
+        }
+    }
+    echo '<a class="btn btn-outline-secondary" href="' . (new moodle_url('/course/view.php', ['id' => $courseid, 'section' => 5]))->out()
+        . '">' . get_string('nc_art_seccion', 'local_chatbot') . '</a></div></div></div>';
+
+    // 2. PDP vigente.
+    echo '<h3 class="h5">' . get_string('nc_art_pdp_titulo', 'local_chatbot') . '</h3>';
+    $vigentes = $pdp ? nucleo_pdp::active_goals($pdp) : [];
+    if ($vigentes) {
+        echo '<div class="table-responsive"><table class="table table-sm table-bordered small align-top"><thead class="table-light"><tr><th>'
+            . get_string('nc_pdp_col_dimension', 'local_chatbot') . '</th><th>' . get_string('nc_pdp_meta', 'local_chatbot') . '</th><th>'
+            . get_string('nc_pdp_estado', 'local_chatbot') . '</th></tr></thead><tbody>';
+        foreach ($vigentes as $m) {
+            echo '<tr><td>' . s($dimnombre((string) $m->dimension)) . '<br><span class="text-muted">' . get_string('nc_pdp_prioridad_'
+                . $m->prioridad, 'local_chatbot') . '</span></td><td>' . s((string) $m->meta) . '</td><td>' . get_string('nc_pdp_estado_'
+                . $m->estado, 'local_chatbot') . '</td></tr>';
+        }
+        echo '</tbody></table></div>';
+    } else {
+        echo '<p class="small text-muted">' . get_string('nc_art_sin_metas', 'local_chatbot') . '</p>';
+    }
+    echo '<p><a class="btn btn-sm btn-outline-secondary" href="' . $url(5)->out() . '">' . get_string('nc_art_ir_pdp', 'local_chatbot')
+        . '</a></p>';
+
+    // 3. Propuestas de actualizacion: una a la vez, la mas antigua primero.
+    $resultados = nucleo_articulacion::results($USER->id, $courseid);
+    $pendientes = array_reverse(array_values(array_filter($resultados, static function($r) {
+        return $r->estado === nucleo_articulacion::PENDIENTE;
+    })));
+    echo '<h3 class="h5 mt-4">' . get_string('nc_art_propuestas_titulo', 'local_chatbot') . '</h3>';
+    if (!$pendientes) {
+        echo '<p class="small text-muted">' . get_string('nc_art_sin_propuestas', 'local_chatbot') . '</p>';
+    } else {
+        $res = $pendientes[0];
+        if (count($pendientes) > 1) {
+            echo '<p class="small text-muted">' . get_string('nc_art_mas_propuestas', 'local_chatbot', count($pendientes) - 1) . '</p>';
+        }
+        $pag = nucleo_asistente::get_page($USER->id, $courseid, 'articulacion', (int) $res->id);
+        $est = $pag ? (array) json_decode((string) $pag->estructurado, true) : [];
+        $efectos = (array) ($est['efectos'] ?? []);
+        $antes = '<div class="card mb-3 bg-light"><div class="card-body small"><div class="fw-bold mb-1">'
+            . s(nucleo_articulacion::FUENTES[$res->fuente] ?? $res->fuente) . (trim((string) ($est['resultado']['titulo'] ?? '')) !== ''
+            ? ' · ' . s($est['resultado']['titulo']) : '') . '</div><div><strong>' . get_string('nc_art_cambios', 'local_chatbot')
+            . ':</strong></div><ul class="mb-0">';
+        foreach ($efectos as $e) {
+            $antes .= '<li>' . s(nucleo_articulacion::effect_text($e)) . '</li>';
+        }
+        $antes .= '</ul></div></div>';
+        echo local_chatbot_nucleo_pagina($pag, 6, $antes, '', '', [], ['confirmar' => false]);
+        if ($pag && $pag->generacion === nucleo_asistente::LISTO) {
+            // Aceptar con lo que la persona edite, o descartar.
+            $prop = (array) ($est['propuesta'] ?? []);
+            echo '<form method="post" action="' . $url(6)->out(false) . '" class="card mb-3"><div class="card-body">'
+                . '<input type="hidden" name="sesskey" value="' . sesskey() . '"><input type="hidden" name="id" value="' . (int) $pag->id . '">'
+                . '<h4 class="h6">' . get_string('nc_art_decidir', 'local_chatbot') . '</h4>';
+            foreach ($efectos as $e) {
+                $d = (string) $e['dim'];
+                $k = strtolower($d);
+                $conmeta = $e['tipo'] === nucleo_articulacion::NUEVA_META || $e['tipo'] === nucleo_articulacion::CONTRASTE;
+                if (!$conmeta) {
+                    continue;
+                }
+                $m = (array) ($prop['metas'][$d] ?? []);
+                echo '<fieldset class="border rounded p-2 mb-2"><legend class="fs-6 fw-medium float-none w-auto px-1">' . s($dimnombre($d))
+                    . '</legend>';
+                if ($e['tipo'] === nucleo_articulacion::CONTRASTE) {
+                    $validas = $e['metaid'] ? ['mantener', 'completar', 'reemplazar'] : ['mantener', 'nueva'];
+                    echo '<label class="form-label small" for="p_' . $k . '_dec">' . get_string('nc_art_decision', 'local_chatbot')
+                        . '</label><select class="form-select form-select-sm mb-2" id="p_' . $k . '_dec" name="' . $k . '_decision">';
+                    foreach ($validas as $v) {
+                        echo '<option value="' . $v . '"' . (($prop['fase4'][$d] ?? 'mantener') === $v ? ' selected' : '') . '>'
+                            . get_string('nc_art_dec_' . $v, 'local_chatbot') . '</option>';
+                    }
+                    echo '</select>';
+                }
+                echo '<label class="form-label small" for="p_' . $k . '_meta">' . get_string('nc_pdp_meta', 'local_chatbot') . '</label>'
+                    . '<textarea class="form-control form-control-sm mb-2" rows="2" id="p_' . $k . '_meta" name="' . $k . '_meta" maxlength="1000">'
+                    . s((string) ($m['meta'] ?? '')) . '</textarea><div class="row g-2"><div class="col-md-8"><label class="form-label small" for="p_'
+                    . $k . '_ev">' . get_string('nc_pdp_evidencia', 'local_chatbot') . '</label><input type="text" class="form-control '
+                    . 'form-control-sm" id="p_' . $k . '_ev" name="' . $k . '_evidencia" maxlength="1000" value="' . s((string) ($m['evidencia']
+                    ?? '')) . '"></div><div class="col-md-4"><label class="form-label small" for="p_' . $k . '_pl">'
+                    . get_string('nc_pdp_plazo_meta', 'local_chatbot') . '</label><input type="text" class="form-control form-control-sm" id="p_'
+                    . $k . '_pl" name="' . $k . '_plazo" maxlength="100" value="' . s((string) ($m['plazo'] ?? '')) . '"></div></div></fieldset>';
+            }
+            echo '<p class="small text-muted">' . get_string('nc_art_nota_sancion', 'local_chatbot') . '</p><div class="d-flex flex-wrap gap-2">'
+                . '<button class="btn btn-success" type="submit" name="action" value="artaceptar">' . get_string('nc_art_aceptar', 'local_chatbot')
+                . '</button><button class="btn btn-outline-danger" type="submit" name="action" value="artdescartar" onclick="return confirm('
+                . s(json_encode(get_string('nc_art_descartar_confirmar', 'local_chatbot'))) . ');">'
+                . get_string('nc_art_descartar', 'local_chatbot') . '</button></div></div></form>';
+        }
+    }
+
+    // 4. Resultados revisados.
+    $revisados = array_filter($resultados, static function($r) {
+        return $r->estado !== nucleo_articulacion::PENDIENTE;
+    });
+    if ($revisados) {
+        echo '<details class="mb-4"><summary class="fw-medium">' . get_string('nc_art_revisados_titulo', 'local_chatbot', count($revisados))
+            . '</summary><div class="table-responsive mt-2"><table class="table table-sm table-bordered small"><thead class="table-light"><tr><th>'
+            . get_string('nc_pdp_col_fecha', 'local_chatbot') . '</th><th>' . get_string('nc_art_col_fuente', 'local_chatbot') . '</th><th>'
+            . get_string('nc_art_col_dimensiones', 'local_chatbot') . '</th><th>' . get_string('nc_pdp_estado', 'local_chatbot')
+            . '</th></tr></thead><tbody>';
+        foreach ($revisados as $r) {
+            echo '<tr><td class="text-nowrap">' . userdate((int) $r->timemodified, get_string('strftimedatetimeshort', 'core_langconfig'))
+                . '</td><td>' . s(nucleo_articulacion::FUENTES[$r->fuente] ?? $r->fuente) . '</td><td>' . s((string) $r->dimension)
+                . '</td><td>' . get_string('nc_art_estado_' . $r->estado, 'local_chatbot') . '</td></tr>';
+        }
+        echo '</tbody></table></div></details>';
     }
 } else {
     echo $OUTPUT->notification(get_string('nc_construccion', 'local_chatbot'), 'info');

@@ -1,5 +1,27 @@
 # Changelog
 
+## M1-v1.41.0 (2026-11-30)
+
+**Módulo 1 «Núcleo del Ecosistema», Fase 5: pestaña 6, articulación con los Módulos 2 y 3** (documento 5, sección 6;
+Especificación TI, sección 6). Versión `2026113008`, sin cambios en la base (usa la tabla `nucleo_resultado` de la v1.36.0).
+
+- **Resultados que se leen** (`nucleo_articulacion::collect()`, en el momento que fija la Especificación TI): ítems críticos
+  observados en la validación de la ficha ex ante (D1), niveles de la rúbrica técnica de la Etapa 8 vigente (criterios 1 a 8
+  con sus dimensiones; el 9 no cuenta), ficha de registro validada del Módulo 3 (valoraciones 3.3 y 3.4, logro por criterio e
+  ítems de evidencias, D3 a D6) y documento de reflexión consolidado (etapa 15, con las lecciones aprendidas de la etapa 12,
+  D7 y D8). La correspondencia del Módulo 3, Fases 1 y 2, elemento por elemento, es una propuesta por confirmar.
+- **Reglas de actualización en código** (sección 6.2, funciones puras): brecha en una dimensión sin meta → nueva meta (si hay
+  menos de tres; si estaba en espera, pasa a meta) o espera; brecha en una dimensión con meta → sube un paso su prioridad;
+  logro en todos sus criterios → se propone completarla; documento de reflexión → contraste con las metas de D7 y D8 (mantener,
+  completar, reemplazar o agregar).
+- **Una página de propuesta por resultado**, solo si cambia el PDP: el asistente explica los cambios calculados, redacta las
+  metas nuevas y recomienda el próximo paso en la suite. La persona edita las metas, acepta o descarta; la versión queda en el
+  registro del PDP. Cada resultado se registra con su huella (`nucleo_resultado`): no se propone dos veces lo mismo.
+- **Pestaña 6** (`nucleo.php?pestana=6`): acceso a los Módulos 2 y 3 (cursos en los ajustes nuevos `nucleom2curso` y
+  `nucleom3curso`, que fija `configurar_nucleo.php --modulo2=ID --modulo3=ID`), PDP vigente, propuestas (de a una) y
+  resultados revisados.
+- **Verificador** `verificar_nucleo_fase5.php` (39 casos).
+
 ## M1-v1.40.0 (2026-11-30)
 
 **Módulo 1 «Núcleo del Ecosistema», Fase 3: pestaña 4, proyecto integrador** (documentos 4.1 a 4.4 del cliente). La pestaña

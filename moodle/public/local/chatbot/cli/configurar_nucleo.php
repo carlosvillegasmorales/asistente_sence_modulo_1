@@ -6,6 +6,7 @@
  * 2. Lo agrega a «nochatcourses»: el Nucleo trabaja en paginas y no conversa como chatbot (Arquitectura, seccion 9; plan, D-4).
  * 3. Pone al final de cada una de las seis pestanas del curso el boton a la pestana del asistente (classes/nucleo_setup.php).
  * 4. Con --encender, enciende el interruptor «nucleo» (sin esa opcion solo informa su estado).
+ * 5. Con --modulo2=ID y --modulo3=ID, fija los cursos de los Modulos 2 y 3 a los que enlaza la pestana 6 (articulacion).
  *
  * Idempotente: una segunda pasada no cambia nada. Con --simular muestra lo que haria. El contenido de las pestanas es del
  * cliente y no se toca. Correrlo de nuevo despues de restaurar el curso.
@@ -25,13 +26,14 @@ require_once($CFG->dirroot . '/course/modlib.php');
 use local_chatbot\nucleo;
 use local_chatbot\nucleo_setup;
 
-[$options, $unrecognised] = cli_get_params(['curso' => 0, 'encender' => false, 'simular' => false, 'help' => false],
-    ['c' => 'curso', 'h' => 'help']);
+[$options, $unrecognised] = cli_get_params(['curso' => 0, 'encender' => false, 'simular' => false, 'modulo2' => 0,
+    'modulo3' => 0, 'help' => false], ['c' => 'curso', 'h' => 'help']);
 
 if ($options['help'] || empty($options['curso'])) {
     echo "Prepara un curso para el Modulo 1 «Nucleo del Ecosistema»: lista de cursos, sin chat flotante y botones en sus seis pestañas.\n\n"
         . "  --curso=ID   curso del Nucleo (obligatorio)\n"
         . "  --encender   enciende el interruptor «nucleo» (sin esta opcion solo se informa)\n"
+        . "  --modulo2=ID y --modulo3=ID   cursos de los Modulos 2 y 3 a los que enlaza la pestaña 6 (articulacion)\n"
         . "  --simular    muestra lo que haria, sin escribir\n";
     exit(0);
 }
@@ -60,6 +62,27 @@ foreach (['nucleocursos' => 'el Nucleo funciona en el curso', 'nochatcourses' =>
     echo "  {$ajuste}: «{$actual}» -> «{$nuevo}» ({$que})\n";
     if (!$simular) {
         set_config($ajuste, $nuevo, 'local_chatbot');
+    }
+}
+
+// 5. Cursos de los Modulos 2 y 3 a los que enlaza la pestana 6 (articulacion), si se indican.
+foreach (['modulo2' => 'nucleom2curso', 'modulo3' => 'nucleom3curso'] as $opcion => $ajuste) {
+    $id = (int) $options[$opcion];
+    if ($id <= 0) {
+        echo "  {$ajuste}: " . ((int) get_config('local_chatbot', $ajuste) ?: 'sin curso') . " (para cambiarlo: --{$opcion}=ID)\n";
+        continue;
+    }
+    if (!$DB->record_exists('course', ['id' => $id]) || $id === (int) SITEID) {
+        cli_error("El curso {$id} (--{$opcion}) no existe.");
+    }
+    if ((int) get_config('local_chatbot', $ajuste) === $id) {
+        echo "  {$ajuste}: ya es el curso {$id}\n";
+        continue;
+    }
+    $cambios++;
+    echo "  {$ajuste}: -> curso {$id} (enlace de la pestaña 6)\n";
+    if (!$simular) {
+        set_config($ajuste, $id, 'local_chatbot');
     }
 }
 

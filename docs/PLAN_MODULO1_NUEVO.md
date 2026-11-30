@@ -184,6 +184,22 @@ trabaja la unidad 1; las etapas de las unidades 2 a 4 se pueden generar y probar
 - Reglas de actualización (§6.2) en código; se calcula al abrir la página, con huella para no proponer dos veces lo mismo.
 - La IA redacta la propuesta solo cuando una regla crea, cambia de prioridad o cierra una meta.
 
+✅ Construida el 30-11-2026 (`M1-v1.41.0`): ver `CHANGES.md`. Decisiones tomadas al implementar:
+
+- Los resultados se revisan **al abrir la pestaña 6** (no hay tarea programada): se leen en cualquier curso de la persona en el
+  momento que fija la Especificación TI (ficha ex ante validada, Etapa 8 vigente, ficha de registro validada, etapa 15
+  consolidada). Un resultado repetido (misma huella) no se vuelve a proponer.
+- Las propuestas se muestran **de a una**, la más antigua primero. Al aceptar se vuelve a comprobar el PDP: una nueva meta que ya
+  no cabe queda en espera.
+- La prioridad «sube» un paso (profundización → media → alta). Una nueva meta de articulación entra con prioridad media y sin
+  apoyo adaptativo (el documento 5 no le asigna uno).
+- **Por confirmar con el cliente**:
+  - la correspondencia del Módulo 3, Fases 1 y 2 («D3 a D6, según el elemento observado»): valoración 3.3 → D3, valoración 3.4
+    → D4, logro por criterio bajo el 60 % → D5 e ítems de evidencias del checklist (4.2, 4.5 y 6.1) → D6;
+  - el «plan de desarrollo» del documento de reflexión (sección 9) es un cuadro en blanco que la persona llena fuera de la
+    plataforma: el contraste de D7 y D8 se hace con las lecciones aprendidas (etapa 12);
+  - los cursos de los Módulos 2 y 3 a los que enlaza la pestaña (`--modulo2`, `--modulo3`).
+
 ### Fase 6 — Tablero, avisos y cierre
 
 - Tablero del Módulo 1 (Arquitectura §10): vistas individual, agregada y de calidad del agente, con el patrón `facts()`.

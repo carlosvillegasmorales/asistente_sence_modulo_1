@@ -28,7 +28,8 @@ class nucleo_asistente {
     const ERROR = 'error';
 
     /** @var array Tipo de pagina => [tarea de la libreria, bloque de la pestana del prompt maestro]. */
-    const TIPOS = ['bienvenida' => ['n1', 'p1'], 'diagnostico' => ['n2', 'p2'], 'proyecto' => ['n4', 'p4'], 'pdp' => ['n5', 'p5']];
+    const TIPOS = ['bienvenida' => ['n1', 'p1'], 'diagnostico' => ['n2', 'p2'], 'proyecto' => ['n4', 'p4'], 'pdp' => ['n5', 'p5'],
+        'articulacion' => ['n6', 'p6']];
 
     /** @var string[] Paginas de apoyo de una meta del PDP (ref = id de la meta) y la realimentacion del desafio. */
     const APOYOS = ['microcapsula', 'casobreve', 'desafio', 'desafiofb'];
@@ -77,6 +78,22 @@ class nucleo_asistente {
             . '- Un componente vacío deja su criterio en el nivel inicial (regla 2): la plataforma lo aplica y lo señala.' . "\n"
             . '- Use la marca [REVISAR: motivo] según las reglas 7 y 8 de la pauta, dentro de los textos.' . "\n"
             . '- En un ajuste, vuelva a evaluar solo el criterio que la solicitud menciona y devuelva igual los demás.',
+        'articulacion' => '- Responda SOLO con un objeto JSON, sin texto antes ni después, con esta forma: {"texto": "…", "metas": '
+            . '{"D3": {"meta": "…", "evidencia": "…", "plazo": "…"}}, "fase4": {"D7": "mantener", "D8": "reemplazar"}}.' . "\n"
+            . '- «texto», en Markdown: la página de propuesta de actualización, con tres apartados: «## Resultado» (qué resultado '
+            . 'llegó del Módulo 2 o 3 y a qué dimensión se asocia), «## Cambio propuesto en su PDP» (cada cambio, con su fundamento '
+            . 'en el resultado; ponga la marca [REVISAR: motivo] en lo que la persona debe confirmar) y «## Próximo paso en la '
+            . 'suite» (una recomendación breve en el Módulo 2, el Módulo 3 o su PDP). No más de 300 palabras.' . "\n"
+            . '- Los cambios los calcula la plataforma con las reglas del documento 5, sección 6.2: explíquelos tal como vienen, sin '
+            . 'agregar ni quitar cambios.' . "\n"
+            . '- «metas»: solo en las dimensiones con «Nueva meta» (y, con el documento de reflexión, en las que decida «reemplazar» '
+            . 'o «nueva»): una meta como las del PDP (una acción concreta en su curso de aplicación, con plazo y una forma de '
+            . 'verificar su efecto), la evidencia de avance y el plazo.' . "\n"
+            . '- «fase4»: solo con el documento de reflexión, para D7 y D8: «mantener», «completar» o «reemplazar» si la dimensión '
+            . 'tiene meta, y «mantener» o «nueva» si no la tiene. Las metas del documento de reflexión pueden reemplazar a las del '
+            . 'PDP; una meta se completa si las lecciones aprendidas muestran la evidencia de avance.' . "\n"
+            . '- Los resultados de los Módulos 2 y 3 nunca se usan para sancionar: son evidencia para el desarrollo profesional. '
+            . 'No califique a la persona.',
         'pdp' => '- Responda SOLO con un objeto JSON, sin texto antes ni después, con esta forma: {"metas": [{"dimension": "D8", '
             . '"meta": "…", "evidencia": "…", "plazo": "Semana 4"}], "fortalezas": {"D2": "una frase"}}.' . "\n"
             . '- Formule una meta por cada dimensión de «METAS QUE DEBE FORMULAR», en ese orden, como las metas bien construidas de '
@@ -280,7 +297,8 @@ class nucleo_asistente {
         if (isset($c['unidad'])) {
             $datos[] = (string) $c['unidad'];
         }
-        foreach (['proyecto' => 'FORMULARIO DEL PROYECTO (componentes A a F):',
+        foreach (['articulacion' => 'RESULTADO DE LOS MÓDULOS 2 Y 3 Y CAMBIOS CALCULADOS POR LA PLATAFORMA:',
+                'proyecto' => 'FORMULARIO DEL PROYECTO (componentes A a F):',
                 'autoevaluacion' => 'AUTOEVALUACIÓN DE LA PERSONA (componente G):',
                 'anterior' => 'EVALUACIÓN DE LA VERSIÓN ANTERIOR (para indicar los cambios de nivel):',
                 'pdp' => 'EVIDENCIA Y PLAN DEL PDP:', 'meta' => 'META QUE APOYA ESTA PÁGINA:',
@@ -499,6 +517,14 @@ class nucleo_asistente {
                 $tarea[0] = $r['tarea'];
             } else if ($fila->tipo === 'diagnostico') {
                 $c['diagnostico'] = pseudonymizer::scrub(nucleo_diagnostico::to_text($diag->result, $diag->data));
+            } else if ($fila->tipo === 'articulacion') {
+                $est = (array) json_decode((string) $fila->estructurado, true);
+                $pdp = nucleo_pdp::get((int) $fila->userid, (int) $fila->courseid);
+                if (!$pdp || empty($est['efectos'])) {
+                    return [self::ERROR, ['error' => 'sinpdp']];
+                }
+                $c['articulacion'] = self::articulation_text($est, $pdp);
+                $huella[] = $base = sha1((string) json_encode($est['efectos']));
             } else if ($fila->tipo === 'proyecto') {
                 $r = self::project_context($fila);
                 if (isset($r['error'])) {
@@ -531,6 +557,22 @@ class nucleo_asistente {
         if ($fila->tipo === 'pdp') {
             // Metas redactadas en JSON: el codigo las guarda en cada meta y pide los apoyos.
             return self::apply_goals($fila, gemini_client::extract_text($resultado), $c['pedidas'] ?? [], (string) $modelo);
+        }
+        if ($fila->tipo === 'articulacion') {
+            // Texto y metas en JSON: los cambios los fijo el codigo al revisar el resultado (nucleo_articulacion::scan()).
+            $est = (array) json_decode((string) $fila->estructurado, true);
+            $propuesta = nucleo_articulacion::parse_proposal(gemini_client::extract_text($resultado), (array) ($est['efectos'] ?? []));
+            if ($propuesta === null) {
+                return [self::ERROR, ['error' => 'ilegible']];
+            }
+            $html = diseno::product_html(diseno::clean_markdown($propuesta['texto']));
+            $est['propuesta'] = $propuesta;
+            return [self::LISTO, ['contenido' => $html, 'estructurado' => json_encode($est, JSON_UNESCAPED_UNICODE),
+                'estado' => nucleo::BORRADOR, 'error' => null, 'revisar' => centro_recursos::count_review_marks($html),
+                'version' => (int) $fila->version + 1, 'huella' => sha1(implode('|', $huella)),
+                'contexto' => json_encode(['nota' => nucleo_perfil::context_note($perfil->data), 'perfilversion' => (int) $perfil->version,
+                'base' => $base], JSON_UNESCAPED_UNICODE), 'modelo' => (string) $modelo,
+                'promptversion' => self::PROMPT_VERSION . '/' . nucleo_prompt::HUELLA, 'timeaccepted' => 0]];
         }
         if ($fila->tipo === 'proyecto') {
             // Niveles y textos en JSON: el codigo aplica la regla 2, suma, fija el nivel de integracion y arma la pagina.
@@ -651,6 +693,33 @@ class nucleo_asistente {
             $c['entrega'] = pseudonymizer::scrub((string) $desafio->respuesta);
         }
         return ['c' => $c, 'tarea' => 'n5u' . $unidad];
+    }
+
+    /**
+     * El resultado, los cambios que calculo la plataforma y el PDP vigente, en texto para el pedido de la propuesta de
+     * articulacion (Especificacion TI, flujo 9: «resultado, dimension asociada y PDP vigente»).
+     *
+     * @param array $est Estructurado de la pagina: resultado y efectos.
+     * @param \stdClass $pdp
+     * @return string
+     */
+    public static function articulation_text(array $est, \stdClass $pdp): string {
+        $lineas = ['RESULTADO:', pseudonymizer::scrub(nucleo_articulacion::result_text((array) ($est['resultado'] ?? []))), '',
+            'CAMBIOS QUE PROPONE LA PLATAFORMA (documento 5, sección 6.2; explíquelos sin cambiarlos):'];
+        foreach ((array) ($est['efectos'] ?? []) as $e) {
+            $lineas[] = '- ' . nucleo_articulacion::effect_text($e);
+        }
+        $lineas[] = '';
+        $lineas[] = 'PDP VIGENTE (metas):';
+        foreach ($pdp->metas as $m) {
+            if ($m->estado === nucleo_pdp::DESCARTADA) {
+                continue;
+            }
+            $lineas[] = '- ' . $m->dimension . ' · ' . $m->estado . ' · prioridad ' . $m->prioridad . (trim((string) $m->meta) !== ''
+                ? ' · ' . trim((string) $m->meta) . ' (evidencia: ' . trim((string) $m->evidencia) . '; plazo: ' . trim((string) $m->plazo) . ')'
+                : '');
+        }
+        return implode("\n", $lineas);
     }
 
     /**

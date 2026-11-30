@@ -631,7 +631,7 @@ class nucleo_pdp {
      * @param int $pdpid
      * @return string Dimension que entra, o '' si no habia brechas en espera.
      */
-    private static function promote_waiting(int $pdpid): string {
+    public static function promote_waiting(int $pdpid): string {
         global $DB;
         $pdp = $DB->get_record('local_chatbot_nucleo_pdp', ['id' => $pdpid], '*', MUST_EXIST);
         $siguiente = $DB->get_records('local_chatbot_nucleo_meta', ['pdpid' => $pdpid, 'estado' => self::ESPERA], 'orden, id', '*', 0, 1);

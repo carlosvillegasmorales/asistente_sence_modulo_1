@@ -125,6 +125,12 @@ if ($hassiteconfig) {
         PARAM_TEXT
     ));
 
+    // Modulo 1 «Nucleo»: cursos de los Modulos 2 y 3 a los que enlaza la pestana 6 (articulacion); 0 = sin enlace.
+    foreach (['nucleom2curso', 'nucleom3curso'] as $ajuste) {
+        $settings->add(new admin_setting_configtext('local_chatbot/' . $ajuste, get_string($ajuste . '_setting', 'local_chatbot'),
+            get_string($ajuste . '_setting_desc', 'local_chatbot'), 0, PARAM_INT));
+    }
+
     // Indicadores: nombres de las personas detenidas. Apagado por defecto: el panel es anonimo.
     $settings->add(new admin_setting_configcheckbox(
         'local_chatbot/dashpeople',

@@ -233,9 +233,10 @@ local_chatbot_verificar(strpos($pb, 'escriba «la marca REVISAR», sin corchetes
     && strpos($pb, 'no suponga el género') !== false && strpos($pb, 'La pestaña 2 ya quedó habilitada') !== false
     && strpos($pd, 'La pestaña 2 ya quedó habilitada') === false,
     'las reglas de la plataforma piden lenguaje inclusivo, reservan los corchetes de [REVISAR] y aclaran que la pestaña 2 ya está abierta');
-local_chatbot_verificar(array_keys(A::TIPOS) === ['bienvenida', 'diagnostico', 'proyecto', 'pdp'] && A::TIPOS['bienvenida'][0] === 'n1'
-    && A::TIPOS['diagnostico'][0] === 'n2' && A::TIPOS['proyecto'][0] === 'n4' && A::TIPOS['pdp'][0] === 'n5'
-    && strpos(A::PROMPT_VERSION, 'M1N-') === 0, 'cada página pide la librería de su tarea (n1, n2, n4 desde la Fase 3 y n5 desde la Fase 4)');
+local_chatbot_verificar(array_keys(A::TIPOS) === ['bienvenida', 'diagnostico', 'proyecto', 'pdp', 'articulacion']
+    && A::TIPOS['bienvenida'][0] === 'n1' && A::TIPOS['diagnostico'][0] === 'n2' && A::TIPOS['proyecto'][0] === 'n4'
+    && A::TIPOS['pdp'][0] === 'n5' && A::TIPOS['articulacion'][0] === 'n6' && strpos(A::PROMPT_VERSION, 'M1N-') === 0,
+    'cada página pide la librería de su tarea (n1, n2, n4 desde la Fase 3, n5 desde la Fase 4 y n6 desde la Fase 5)');
 
 // =====================================================================================================================
 // Cadenas que el codigo arma con una variable
