@@ -410,6 +410,10 @@ class nucleo_asistente {
                     && !preg_match('/^\s{2,}\S/u', $prev)) {
                 $salida[] = '';
             }
+            // Las alternativas «a)» a «d)» de una pregunta, cada una en su parrafo (pegadas, el Markdown las junta en uno).
+            if ($salida && preg_match('/^\s{0,3}\*{0,2}[a-dA-D]\)\*{0,2}\s+\S/u', $l) && trim($prev) !== '') {
+                $salida[] = '';
+            }
             $salida[] = $l;
         }
         return implode("\n", $salida);

@@ -1,5 +1,11 @@
 # Changelog
 
+## M1-v1.43.1 (2026-11-30)
+
+**Núcleo: ajustes tras probar el tablero nuevo con la IA real y una sesión real.** Las alternativas a) a d) de la pregunta de la
+microcápsula se veían en un solo párrafo: `list_spacing()` deja cada una en el suyo. Los avisos «Brecha en el quiz» y «Criterio
+en nivel inicial» se leen bien con varios criterios. Versión `2026113013`, sin cambios en la base.
+
 ## M1-v1.43.0 (2026-11-30)
 
 **Núcleo: tablero según la «Propuesta de dashboard del Módulo 1» del cliente (documento 9)**, que reemplaza el tablero de la

@@ -250,6 +250,8 @@ local_chatbot_verificar(count(T::ENCUESTA) === 6 && T::ENCUESTA[6][1] === 'Utili
 // --- Datos nuevos: pregunta de la microcapsula, regla que impide un ajuste y respuesta plegada ---
 local_chatbot_verificar(A::parse_answer("Texto\n\n[[RESPUESTA: C]]") === ['Texto', 'c'] && A::parse_answer('Sin marca')[1] === null,
     'la letra correcta de la microcápsula se lee y no se muestra');
+local_chatbot_verificar(A::list_spacing("¿Cuál?\na) Uno\nb) Dos\n**c)** Tres") === "¿Cuál?\n\na) Uno\n\nb) Dos\n\n**c)** Tres",
+    'las alternativas de la pregunta quedan cada una en su párrafo (se vio en la prueba con la IA real)');
 local_chatbot_verificar(A::parse_rule("Igual\n[[REGLA: el aprendizaje esperado es fijo (REGLA 2)]]") === ['Igual', 'el aprendizaje esperado es fijo (REGLA 2)']
     && A::parse_rule('Ajustado')[1] === null, 'la regla que impide un ajuste se lee y no se muestra');
 $html = '<h2>Pregunta de aplicación</h2><p>a) uno</p><h3>Respuesta y realimentación</h3><p>c</p>';
