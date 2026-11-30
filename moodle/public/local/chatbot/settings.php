@@ -116,6 +116,15 @@ if ($hassiteconfig) {
         PARAM_TEXT
     ));
 
+    // Modulo 1 «Nucleo del Ecosistema»: cursos donde funciona, por id, separados por coma (los pone cli/configurar_nucleo.php).
+    $settings->add(new admin_setting_configtext(
+        'local_chatbot/nucleocursos',
+        get_string('nucleocursos_setting', 'local_chatbot'),
+        get_string('nucleocursos_setting_desc', 'local_chatbot'),
+        '',
+        PARAM_TEXT
+    ));
+
     // Indicadores: nombres de las personas detenidas. Apagado por defecto: el panel es anonimo.
     $settings->add(new admin_setting_configcheckbox(
         'local_chatbot/dashpeople',

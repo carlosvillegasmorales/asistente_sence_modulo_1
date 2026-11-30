@@ -265,6 +265,11 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   (`local_chatbot_nucleo_tablas()`): `upgrade.php` las crea e `install.xml` trae las mismas. Si se cambia una tabla, el cambio va
   en los dos (y en su propio paso de `upgrade.php`); `verificar_esquema_nucleo.php` compara ambos campo por campo con las clases
   XMLDB de Moodle, sin base de datos.
+  Desde v1.36.1: `classes/nucleo.php` (reglas comunes: activación, condiciones de uso con la regla de RU-CONS-002, ficha
+  completa), `classes/ruta_nucleo.php` (barra de las 6 pestañas; `model()` puro), página `nucleo.php?courseid=ID&pestana=N` y
+  `cli/configurar_nucleo.php --curso=ID [--encender] [--simular]` (`classes/nucleo_setup.php`). **Solo funciona con el
+  interruptor `nucleo` encendido (apagado por defecto) y el curso en el ajuste `nucleocursos`**; el chat se oculta con
+  `nochatcourses`. Trato de «usted» en todo texto del Núcleo (prompt maestro). Verificador `verificar_nucleo.php`.
 - `cli/preparar_curso.php` — crea las actividades del puente en un curso.
   El campo correcto para el código de actividad en `create_module()` es
   **`cmidnumber`**, no `idnumber` (ese se ignora en silencio).

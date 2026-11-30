@@ -79,9 +79,17 @@ entrada en `CHANGES.md` y revisión visual con Playwright. Se prueba primero en 
   (`verificar_esquema_nucleo.php` lo comprueba campo por campo). El diseño sirve para la opción A del quiz (ítems en
   `pagina.estructurado`, intentos en `intento`) y también para la B (los intentos llegarían desde el cuestionario de Moodle).
   **No probadas aún contra una base real**: no hay Moodle local; la prueba es correr `upgrade.php` en el VPS propio.
-- `classes/ruta_m1.php` (barra de 6 pestañas) y `cli/configurar_modulo1v2.php --curso=ID [--simular]`: botones al final de
-  cada pestaña del curso 10, idempotente. Revisar las restricciones de acceso heredadas del curso 6, que pueden apuntar a
-  actividades que ya no existen.
+- ✅ **Ruta, página de entrada y preparación del curso** (hecho el 30-11-2026, `M1-v1.36.1`):
+  - `classes/ruta_nucleo.php`: barra de las 6 pestañas con las reglas de la Arquitectura (§2.1). `nucleo.php`: página de
+    entrada con la barra y un aviso de «en construcción» en cada pestaña.
+  - Interruptor `nucleo` (apagado por defecto) y ajuste `nucleocursos` (D-3). El chat se oculta con el ajuste existente
+    `nochatcourses` (D-4).
+  - `cli/configurar_nucleo.php --curso=ID [--encender] [--simular]`: lista de cursos, sin chat y un botón al final de cada
+    pestaña, ubicada por su nombre. **Los textos de los botones son provisionales** (pregunta 6). En el curso del cliente no
+    se corre hasta que lo autorice.
+  - Las restricciones de acceso que trae el curso 10 están vacías (`{"op":"&","c":[]}`): no apuntan a nada y no estorban.
+  - Pendiente de confirmar: el nombre de la pestaña 6. La Arquitectura dice «Articulación con el ecosistema» y el curso 10,
+    «Articulación con otros Módulos del Ecosistema».
 
 ### Fase 1 — Pestañas 1 y 2: perfil, bienvenida y diagnóstico
 

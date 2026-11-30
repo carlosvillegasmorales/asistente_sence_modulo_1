@@ -108,6 +108,8 @@ class ux {
         'materialesm3' => 1,    // Modulo 3, Etapa 6: catalogo, recuperacion de los materiales del Modulo 2, reglas 1 a 9 e inventario del repertorio (v1.34.0).
         'docreflexionm3' => 1,  // Modulo 3, Etapa 15: documento operativo de reflexion sobre la practica en Word (v1.35.0).
         'produccionm3' => 1,    // Modulo 3: produccion de los materiales de la continuidad (P1 a P4) con busqueda web, Editar y Aceptar (v1.34.0).
+        // Modulo 1 «Nucleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras» (docs/PLAN_MODULO1_NUEVO.md).
+        'nucleo' => 0,          // Modulo 1 Nucleo: seis pestanas del asistente en los cursos de «nucleocursos» (v1.36.1). Apagado por defecto: en construccion; se enciende en cada servidor (cli/configurar_nucleo.php --encender).
     ];
 
     /**

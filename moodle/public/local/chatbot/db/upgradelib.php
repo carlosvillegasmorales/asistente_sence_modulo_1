@@ -41,7 +41,8 @@ function local_chatbot_nucleo_tablas(): array {
     $t->add_field('version', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0')
         ->setComment('Version de la ficha: sube con cada cambio; cada producto registra con cual se genero');
     $t->add_field('condiciones', XMLDB_TYPE_CHAR, '40')
-        ->setComment('Huella de los antecedentes de transparencia aceptados (profile::disclosure_version); vacia si no acepto');
+        ->setComment('Version de los antecedentes de transparencia al aceptar (profile::disclosure_version; vacia si faltaba '
+            . 'declarar alguno). Acepto si timeconditions es mayor que cero');
     $t->add_field('timeconditions', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
     $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
     $t->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');

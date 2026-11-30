@@ -1,5 +1,24 @@
 # Changelog
 
+## M1-v1.36.1 (2026-11-30)
+
+**Módulo 1 «Núcleo del Ecosistema», Fase 0: ruta de seis pestañas, página de entrada y preparación del curso.** Interruptor
+`nucleo` (**apagado** por defecto: en construcción) y ajuste `nucleocursos` (cursos donde funciona). Versión `2026113001`, sin
+cambios en la base. Con el interruptor apagado o fuera de esos cursos no cambia nada.
+
+- **Ruta** (`classes/ruta_nucleo.php`): barra «Su ruta del Módulo 1» con las seis pestañas de la Arquitectura, su estado, «Está
+  aquí» y el próximo paso. Reglas de la sección 2.1: en orden; la pestaña 3 avanza por unidades, en orden, y una unidad se
+  completa al responder su quiz; el módulo se cierra con el proyecto realimentado y el PDP validado; la pestaña 6 queda abierta.
+  `model()` es puro; `state()` lee las tablas del Núcleo.
+- **Página** `nucleo.php?courseid=ID[&pestana=N][&unidad=U]`: la barra y, en cada pestaña, un aviso de «en construcción» (las
+  fases 1 a 5 del plan las llenan). Trato de «usted».
+- **Reglas comunes** (`classes/nucleo.php`): activación por curso, vigencia de la aceptación de las condiciones de uso de la IA
+  (misma regla que el Módulo 1 anterior, RU-CONS-002) y ficha de perfil completa (P1 a P12).
+- **Preparación del curso** (`cli/configurar_nucleo.php --curso=ID [--encender] [--simular]`, `classes/nucleo_setup.php`): agrega
+  el curso a `nucleocursos` y a `nochatcourses` (el Núcleo no tiene chat), y pone al final de cada pestaña, ubicada por su nombre,
+  un botón a la pestaña del asistente. Idempotente. Los textos de los botones son provisionales.
+- **Verificador** `verificar_nucleo.php` (38 casos).
+
 ## M1-v1.36.0 (2026-11-30)
 
 **Módulo 1 «Núcleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras», Fase 0: librería y tablas** (plan:

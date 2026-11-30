@@ -874,7 +874,7 @@
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="datos" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Campos P1 a P13 de la ficha, en JSON"/>
         <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Version de la ficha: sube con cada cambio; cada producto registra con cual se genero"/>
-        <FIELD NAME="condiciones" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Huella de los antecedentes de transparencia aceptados (profile::disclosure_version); vacia si no acepto"/>
+        <FIELD NAME="condiciones" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Version de los antecedentes de transparencia al aceptar (profile::disclosure_version; vacia si faltaba declarar alguno). Acepto si timeconditions es mayor que cero"/>
         <FIELD NAME="timeconditions" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
