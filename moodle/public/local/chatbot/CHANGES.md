@@ -1,5 +1,13 @@
 # Changelog
 
+## M1-v1.46.1 (2026-11-30)
+
+**Núcleo: los criterios de priorización del PDP, completos y visibles** (Arquitectura §9.2: «los criterios de priorización del
+PDP son visibles»; documento 5, §2.3). La nota bajo la síntesis de evidencia explicaba solo las prioridades alta y media; ahora
+trae también la de profundización (sin brecha, marcada por la persona en el diagnóstico o en sus expectativas, P13), que lo
+demostrado pesa más que lo declarado y el orden (prioridad y número de fuentes; tres metas y las demás en espera). El cálculo ya
+las aplicaba. Versión `2026113017`, solo textos.
+
 ## M1-v1.46.0 (2026-11-30)
 
 **Núcleo: condiciones de habilitación de las pestañas del curso** (Especificación TI, §2: «La habilitación se configura con las
