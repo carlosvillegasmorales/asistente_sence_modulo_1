@@ -1,5 +1,32 @@
 # Changelog
 
+## M1-v1.47.0 (2026-11-30)
+
+**Núcleo: la experiencia de las páginas, igual que las etapas de los Módulos 2 y 3** (pedido del cliente del 30-11: «la
+experiencia de usuario debe ser igual a los Módulos 2 y 3, porque están validados»). `nucleo.php` usa ahora el mismo esquema que
+`calidad.php` y `diseno.php`:
+
+- Marco de 980 px con título y subtítulo de la pestaña y la barra de la ruta; sin el botón «Regresar» de arriba.
+- Pestaña 3: las unidades y las etapas como los chips de etapas de los Módulos 2 y 3 (`chatbot-diseno-etapas`: ✔ hecha, actual,
+  abierta, cerrada) y abre en la unidad y la etapa en curso; tarjeta «Etapa N: …» con «Esta etapa incluye:»
+  (`nucleo_asistente::INCLUYE`, documento 2.9) y el aprendizaje esperado y los criterios; etapa o unidad cerrada con el aviso y
+  el botón «Ir a la etapa en curso».
+- «Producto de la etapa» con su estado («Aceptada el …» / «Por revisar y aceptar»), la revisión automática del formato con
+  «Pedir lo que falta al asistente» (`missing_request()`), el producto **directamente en el editor** (ya no hay modo «Editar»
+  aparte), «Aceptar esta etapa» y «Guardar cambios», la tarjeta «¿Quiere realizar ajustes antes de avanzar?» siempre a la vista
+  (también la del PDP) y «Descargar en Word (.docx)» con el mismo generador (`action=word`, interruptor `docetapa`).
+- Al aceptar, la persona queda en la página; el pie trae «Regresar al curso» (a la pestaña del curso de esa pantalla) y «Avanzar a
+  la etapa siguiente / unidad siguiente / pestaña siguiente», deshabilitado con su motivo mientras no corresponde
+  (`ruta_nucleo::next_screen()`).
+- Las páginas que arma la plataforma (quiz, realimentaciones, PDP, articulación) o que esconden la respuesta (microcápsula, caso
+  breve) siguen sin editor.
+- El editor reenvía el producto con cada acción: solo un cambio del texto cuenta como edición en el tablero
+  (`nucleo_asistente::changed()`), y la propuesta reconoce el caso al que responde por su texto (`content_print()`,
+  `same_print()`, que acepta también la huella anterior).
+
+Textos de «usted». Dentro del interruptor `nucleo`. `verificar_nucleo_paridad.php` (26). Versión `2026113023`, sin cambios en la
+base.
+
 ## M1-v1.46.6 (2026-11-30)
 
 **El botón «Panorama integral» en los cursos de los tres módulos** (pedido del cliente del 30-11: «queden iguales lógica que el

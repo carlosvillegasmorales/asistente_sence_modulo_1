@@ -64,9 +64,60 @@ $pagina = (string) file_get_contents(__DIR__ . '/../nucleo.php');
 local_chatbot_verificar(strpos($pagina, "editors_get_preferred_editor(FORMAT_HTML)->use_editor(") !== false
     && strpos($pagina, "\$editor('nucleo-respuesta')") !== false && strpos($pagina, "\$editor('nucleo-contenido')") !== false,
     'las secciones editables y el producto usan el editor de Moodle, como las etapas de los Módulos 2 y 3');
-local_chatbot_verificar(strpos($pagina, "'editarpag'") !== false && strpos($pagina, "\$action === 'editar'") !== false
-    && strpos($pagina, "optional_param('respuesta', '', PARAM_RAW)") !== false && strpos($pagina, "'respuesta', '', PARAM_TEXT") === false,
-    'el producto se edita con &editarpag (no choca con la edición de la ficha) y las secciones guardan su formato');
+local_chatbot_verificar(strpos($pagina, "'editarpag'") === false && strpos($pagina, "\$action === 'editar'") === false
+    && strpos($pagina, "optional_param('respuesta', null, PARAM_RAW)") !== false && strpos($pagina, "'respuesta', '', PARAM_TEXT") === false,
+    'el producto va directamente en el editor, sin un modo de edición aparte, y las secciones guardan su formato');
+
+// --- La experiencia de las etapas de los Modulos 2 y 3 (validada por el cliente) ---
+$esquema = ['container-fluid" style="max-width: 980px;', "'nc_subtitle' . \$pestana", 'chatbot-diseno-etapas', 'chatbot-diseno-etapa ',
+    "get_string('nc_incluye'", 'nucleo_asistente::INCLUYE[$etapa]', 'chatbot-gatebtn', "'nc_ir_etapa_actual'", 'id="producto"',
+    "'nc_producto_etapa'", 'badge text-bg-success', 'badge text-bg-warning', 'value="completar"', "'nc_revision_pedir'",
+    'name="contenido" rows="24"', 'value="aceptar" class="btn btn-success px-4"', 'value="guardar" class="btn btn-outline-primary px-4"',
+    'card border-0 bg-light mb-4', "'nc_ajustar_titulo'", 'value="ajustar"', "'action' => 'word'", 'btn btn-outline-dark',
+    'border-top pt-3', 'btn btn-outline-secondary', "'nc_regresar'", 'chatbot-backbtn chatbot-nextphase', 'btn btn-secondary disabled',
+    'ruta_nucleo::next_screen(', 'nucleo_setup::tab_sections(', 'course_get_url($course, $seccionpestana)'];
+$faltan = array_values(array_filter($esquema, static function($p) use ($pagina) {
+    return strpos($pagina, $p) === false;
+}));
+local_chatbot_verificar($faltan === [], 'la página usa el esquema de las etapas de los Módulos 2 y 3' . ($faltan ? ': faltan '
+    . implode(' | ', $faltan) : ''));
+local_chatbot_verificar(strpos($pagina, 'chatbot-backtocourse') === false && strpos($pagina, 'list-group-item-action') === false
+    && strpos($pagina, 'nav nav-pills') === false && strpos($pagina, '<details class="mb-4"><summary class="fw-medium">\' . get_string(\'nc_ajustes') === false,
+    'sin el botón de arriba, la lista de unidades, las pestañas de etapas ni los ajustes plegados del esquema anterior');
+local_chatbot_verificar(count(A::INCLUYE) === 4 && min(array_map('count', A::INCLUYE)) >= 4,
+    'cada etapa de la ruta dice lo que incluye (documento 2.9, secciones 2 a 5)');
+
+// --- Pie: avanzar a la etapa, la unidad o la pestana siguiente (como «Avanzar a la etapa siguiente» de los Modulos 2 y 3) ---
+use local_chatbot\ruta_nucleo as R;
+$e = ['perfil' => true, 'diagnostico' => true, 'etapas' => [1 => [1, 2]], 'unidades' => []];
+$n = R::next_screen($e, 3, 1, 1);
+local_chatbot_verificar($n['clave'] === 'nc_avanzar_etapa' && $n['pestana'] === 3 && $n['unidad'] === 1 && $n['etapa'] === 2 && $n['abierto'],
+    'de una etapa aceptada se avanza a la siguiente de la unidad');
+$n = R::next_screen($e, 3, 1, 3);
+local_chatbot_verificar($n['etapa'] === 4 && !$n['abierto'] && $n['bloqueo'] === 'nc_avanzar_bloq_etapa',
+    'sin aceptar la etapa, «Avanzar» queda deshabilitado con su motivo');
+$n = R::next_screen($e, 3, 1, 4);
+local_chatbot_verificar($n['clave'] === 'nc_avanzar_unidad' && $n['unidad'] === 2 && !$n['abierto'] && $n['bloqueo'] === 'nc_avanzar_bloq_quiz',
+    'después del quiz se avanza a la unidad siguiente cuando el quiz está respondido');
+$n = R::next_screen(['unidades' => [1]] + $e, 3, 1, 4);
+local_chatbot_verificar($n['abierto'] && $n['unidad'] === 2 && $n['etapa'] === 0, 'con el quiz respondido, la unidad siguiente se abre');
+$n = R::next_screen(['unidades' => [1, 2, 3, 4]] + $e, 3, 4, 4);
+local_chatbot_verificar($n['clave'] === 'nc_avanzar_pestana' && $n['pestana'] === 4 && $n['abierto'],
+    'después del quiz de la unidad 4 se avanza al proyecto integrador');
+$n = R::next_screen(['perfil' => true], 1);
+local_chatbot_verificar($n['pestana'] === 2 && $n['abierto'] && !R::next_screen([], 1)['abierto'] && R::next_screen($e, 6) === null,
+    'en las demás pestañas se avanza a la siguiente cuando ya está abierta; la pestaña 6 es la última');
+
+// --- El editor reenvia el producto en cada accion: solo un cambio del texto cuenta como edicion ---
+local_chatbot_verificar(!A::changed('<p>Hola mundo</p>', '<p>Hola <strong>mundo</strong></p>') && A::changed('<p>Hola</p>', '<p>Chao</p>'),
+    'el formato que agrega el editor no cuenta como edición; un cambio del texto, sí');
+local_chatbot_verificar(A::same_print(A::content_print('<p>Caso</p>'), '<div>Caso</div>') && A::same_print(sha1('<p>Caso</p>'), '<p>Caso</p>')
+    && !A::same_print(A::content_print('<p>Caso</p>'), '<p>Otro caso</p>'),
+    'la propuesta reconoce el caso al que responde aunque el editor cambie su formato (y acepta la huella anterior)');
+local_chatbot_verificar(A::missing_request([]) === '' && strpos(A::missing_request(['Falta «Ideas clave».', ' ']), 'Falta «Ideas clave».') !== false,
+    '«Pedir lo que falta al asistente» arma el ajuste con los avisos de la revisión automática');
+local_chatbot_verificar(A::page_title('u2e3') === '[[nc_unit]] · [[nc_etapa_n]]' && A::page_title('bienvenida') === '[[nc_tab1]]'
+    && A::page_title('casobreve') === '[[nc_pdp_apoyo_casobreve]]', 'el Word de cada página lleva su título');
 
 // --- El tablero: el mismo panel de los Modulos 2 y 3 (documento 9) ---
 $tablero = (string) file_get_contents(__DIR__ . '/../tablero_nucleo.php');

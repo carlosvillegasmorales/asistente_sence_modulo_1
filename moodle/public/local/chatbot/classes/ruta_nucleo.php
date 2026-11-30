@@ -169,6 +169,42 @@ class ruta_nucleo {
     }
 
     /**
+     * El boton «Avanzar a …» del pie de una pantalla, como en las etapas de los Modulos 2 y 3: la etapa siguiente de la unidad,
+     * la unidad siguiente despues del quiz o la pestana siguiente. Se habilita cuando lo que sigue ya esta abierto. Funcion pura.
+     *
+     * @param array $estado Entrada de model() (state()).
+     * @param int $pestana 1 a 6.
+     * @param int $unidad Unidad en la pestana 3 (0 si no hay).
+     * @param int $etapa Etapa en la pestana 3 (0 si no hay).
+     * @return array|null ['clave', 'a', 'pestana', 'unidad', 'etapa', 'abierto', 'bloqueo'] o null si no hay pantalla siguiente.
+     */
+    public static function next_screen(array $estado, int $pestana, int $unidad = 0, int $etapa = 0): ?array {
+        $modelo = self::model($estado);
+        $ir = static function(string $clave, $a, int $p, int $u, int $e, bool $abierto, string $bloqueo): array {
+            return ['clave' => $clave, 'a' => $a, 'pestana' => $p, 'unidad' => $u, 'etapa' => $e, 'abierto' => $abierto,
+                'bloqueo' => $bloqueo];
+        };
+        if ($pestana === 3 && $unidad >= 1 && $unidad <= nucleo::UNIDADES && $etapa >= 1 && $etapa <= 4) {
+            if ($etapa < 4) {
+                $aceptadas = array_map('intval', (array) (($estado['etapas'] ?? [])[$unidad] ?? []));
+                return $ir('nc_avanzar_etapa', get_string('nc_stage' . ($etapa + 1), 'local_chatbot'), 3, $unidad, $etapa + 1,
+                    in_array($etapa, $aceptadas, true), 'nc_avanzar_bloq_etapa');
+            }
+            if ($unidad < nucleo::UNIDADES) {
+                return $ir('nc_avanzar_unidad', $unidad + 1, 3, $unidad + 1, 0, !$modelo['unidades'][$unidad + 1]['locked'],
+                    'nc_avanzar_bloq_quiz');
+            }
+            return $ir('nc_avanzar_pestana', get_string('nc_tab4', 'local_chatbot'), 4, 0, 0, !$modelo['pasos'][4]['locked'],
+                'nc_avanzar_bloq_quiz');
+        }
+        if ($pestana < 1 || $pestana >= 6) {
+            return null;
+        }
+        return $ir('nc_avanzar_pestana', get_string('nc_tab' . ($pestana + 1), 'local_chatbot'), $pestana + 1, 0, 0,
+            !$modelo['pasos'][$pestana + 1]['locked'], 'nc_avanzar_bloq_pestana');
+    }
+
+    /**
      * Texto del proximo paso, con el nombre de la etapa cuando corresponde.
      *
      * @param array $siguiente [clave, a, pestana, unidad] de model().

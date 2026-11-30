@@ -141,8 +141,8 @@ local_chatbot_verificar(!A::stage_open(['diagnostico' => false] + $listo, 1, 1) 
 
 // --- Cadenas armadas con variables ---
 $claves = ['nc_aviso_corta', 'nc_aviso_larga', 'nc_aviso_sin_ideas', 'nc_aviso_sin_referencias', 'nc_aviso_sin_orientaciones',
-    'nc_aviso_criterios', 'nc_error_sincaso', 'nc_etapa_n', 'nc_ae', 'nc_criterios', 'nc_etapa_previa',
-    'nc_mi_analisis', 'nc_su_analisis', 'nc_caso_cambio', 'nc_avisos_titulo', 'nc_elegir_unidad'];
+    'nc_aviso_criterios', 'nc_error_sincaso', 'nc_etapa_n', 'nc_ae', 'nc_criterios', 'nc_etapa_bloqueada',
+    'nc_mi_analisis', 'nc_su_analisis', 'nc_caso_cambio', 'nc_avisos_titulo', 'nc_unidad_bloqueada'];
 $faltan = array_values(array_filter($claves, static function($k) use ($es, $en) {
     return !isset($es[$k]) || !isset($en[$k]);
 }));

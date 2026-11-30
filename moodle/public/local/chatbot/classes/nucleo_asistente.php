@@ -200,6 +200,22 @@ class nucleo_asistente {
     ];
 
     /**
+     * @var array Lo que incluye cada etapa de la ruta base (documento 2.9, secciones 2 a 5), para la tarjeta de la etapa, como
+     *      «Esta etapa incluye:» en los Modulos 2 y 3.
+     */
+    const INCLUYE = [
+        1 => ['Ficha de la lectura e introducción', 'Entre cuatro y siete apartados, cada uno con el criterio al que responde',
+            'Al menos un ejemplo aplicado por criterio, en su sector y modalidad', 'Implicancias para la práctica',
+            'Ideas clave y referencias'],
+        2 => ['Presentación y antecedentes del caso', 'El desafío y cuatro tareas, cada una con su criterio',
+            'Orientaciones para responder', 'Mi análisis: su respuesta a las tareas (opcional, no se califica)'],
+        3 => ['Una respuesta por tarea del caso, con su criterio', 'Alternativas descartadas cuando la tarea pide seleccionar',
+            'Errores frecuentes de las dimensiones con brecha', 'Su análisis al lado, para que lo compare'],
+        4 => ['Cinco ítems conceptuales y cinco minicasos de transferencia', 'Realimentación inmediata de cada alternativa',
+            'Intentos ilimitados; para su PDP cuenta el primero', 'La unidad se completa al responderlo'],
+    ];
+
+    /**
      * Tarea de la libreria, bloque del prompt maestro, unidad y etapa de un tipo de pagina. Funcion pura.
      *
      * @param string $tipo bienvenida, diagnostico, uXeY (etapas 1 a 4 de la ruta), proyecto, pdp, sus apoyos o articulacion.
@@ -241,6 +257,24 @@ class nucleo_asistente {
      */
     public static function editable(string $tipo): bool {
         return self::task_of($tipo) !== null && !self::is_json($tipo) && $tipo !== 'desafiofb';
+    }
+
+    /**
+     * Titulo de una pagina editable, para su Word: «Unidad 1 · Etapa 2: Caso de estudio», el nombre de la pestana o del apoyo.
+     *
+     * @param string $tipo
+     * @return string
+     */
+    public static function page_title(string $tipo): string {
+        if (preg_match('/^u([1-4])e([1-4])$/', $tipo, $m)) {
+            return get_string('nc_unit', 'local_chatbot', (int) $m[1]) . ' · ' . get_string('nc_etapa_n', 'local_chatbot',
+                (object) ['n' => (int) $m[2], 'nombre' => get_string('nc_stage' . $m[2], 'local_chatbot')]);
+        }
+        if ($tipo === 'bienvenida' || $tipo === 'diagnostico') {
+            return get_string($tipo === 'bienvenida' ? 'nc_tab1' : 'nc_tab2', 'local_chatbot');
+        }
+        return in_array($tipo, self::APOYOS, true) && $tipo !== 'desafiofb' ? get_string('nc_pdp_apoyo_' . $tipo, 'local_chatbot')
+            : $tipo;
     }
 
     /**
@@ -739,7 +773,7 @@ class nucleo_asistente {
                         return [self::ERROR, ['error' => 'sincaso']];
                     }
                     $c['caso'] = html_to_text((string) $caso->contenido, 0, false);
-                    $huella[] = $base = sha1((string) $caso->contenido);
+                    $huella[] = $base = self::content_print((string) $caso->contenido);
                     // Especificacion TI, flujo 3: «para la propuesta, el texto de Mi analisis».
                     if (self::plain_text((string) $caso->respuesta) !== '') {
                         $c['analisis'] = self::response_for_prompt((string) $caso->respuesta);
@@ -1184,13 +1218,67 @@ class nucleo_asistente {
         if (!$fila || $fila->generacion !== self::LISTO || !self::editable((string) $fila->tipo) || self::plain_text($html) === '') {
             return false;
         }
+        if (preg_replace('/\s+/u', ' ', $html) === preg_replace('/\s+/u', ' ', trim((string) $fila->contenido))) {
+            // El producto va en el editor en cada envio (Guardar, Aceptar, ajustes): sin cambios, no se toca.
+            return true;
+        }
         $ctx = (array) json_decode((string) $fila->contexto, true);
-        $ctx['editada'] = time();
-        $ctx['ediciones'] = (int) ($ctx['ediciones'] ?? 0) + 1;
+        if (self::changed((string) $fila->contenido, $html)) {
+            // Solo un cambio del texto cuenta como edicion (tablero); el formato que el editor agrega, no.
+            $ctx['editada'] = time();
+            $ctx['ediciones'] = (int) ($ctx['ediciones'] ?? 0) + 1;
+        }
         $DB->update_record('local_chatbot_nucleo_pagina', (object) ['id' => $id, 'contenido' => $html,
             'revisar' => centro_recursos::count_review_marks($html), 'contexto' => json_encode($ctx, JSON_UNESCAPED_UNICODE),
             'timemodified' => time()]);
         return true;
+    }
+
+    /**
+     * Si el texto del editor cambia el producto guardado: se compara el texto, con los espacios normalizados, para que el
+     * formato que el editor agrega al reenviar el mismo contenido no cuente como una edicion. Funcion pura.
+     *
+     * @param string $antes
+     * @param string $despues
+     * @return bool
+     */
+    public static function changed(string $antes, string $despues): bool {
+        return self::plain_text($antes) !== self::plain_text($despues);
+    }
+
+    /**
+     * Huella del texto de una pagina (la propuesta de solucion guarda la del caso al que responde): solo el texto, para que el
+     * formato que agrega el editor no la cambie. Funcion pura.
+     *
+     * @param string $html
+     * @return string
+     */
+    public static function content_print(string $html): string {
+        return sha1(self::plain_text($html));
+    }
+
+    /**
+     * Si una huella guardada corresponde al texto vigente: acepta la huella del texto y la antigua (sha1 del HTML, antes de la
+     * v1.47.0). Funcion pura.
+     *
+     * @param string $huella
+     * @param string $html
+     * @return bool
+     */
+    public static function same_print(string $huella, string $html): bool {
+        return $huella === self::content_print($html) || $huella === sha1($html);
+    }
+
+    /**
+     * Pedido de «Pedir lo que falta al asistente»: los avisos de la revision automatica, en una solicitud de ajuste. Funcion pura.
+     *
+     * @param string[] $avisos Textos de los avisos.
+     * @return string '' si no hay avisos.
+     */
+    public static function missing_request(array $avisos): string {
+        $avisos = array_values(array_filter(array_map('trim', $avisos), 'strlen'));
+        return $avisos ? 'Corrija lo siguiente, que la plataforma encontró al revisar el formato de la página: '
+            . implode(' ', $avisos) : '';
     }
 
     /**
