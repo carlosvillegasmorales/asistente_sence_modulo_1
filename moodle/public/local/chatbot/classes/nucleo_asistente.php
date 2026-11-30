@@ -74,7 +74,9 @@ class nucleo_asistente {
             . 'competencia, fuentes y tiempo estimado de lectura; el aprendizaje esperado y los criterios ya están en el '
             . 'encabezado), introducción, entre cuatro y siete apartados que indiquen el criterio al que responden, al menos un '
             . 'ejemplo aplicado por criterio, implicancias para la práctica, «Ideas clave» (cuatro) y «Referencias». Extensión '
-            . 'total: entre 1.300 y 2.000 palabras.',
+            . 'total: entre 1.300 y 2.000 palabras, como límite estricto, contando la ficha, los ejemplos y las ideas clave. El '
+            . 'documento de referencia es el modelo de estructura, conceptos y anclajes, no de extensión: sintetice sus apartados '
+            . 'para no superar el límite.',
         2 => '- Entregue solo el caso de estudio (etapa 2), con el formato del documento 2.9, sección 3: título, presentación '
             . '(150 a 250 palabras), tabla de antecedentes, desafío, tabla de cuatro tareas con su criterio (todos los criterios '
             . 'cubiertos) y «Orientaciones para responder» (50 a 90 palabras). Sitúe el caso según el nivel: práctica propia '

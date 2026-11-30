@@ -109,6 +109,9 @@ $p3 = A::build_prompt('u1e3', ['perfil' => 'FICHA', 'unidad' => $ut, 'caso' => '
 local_chatbot_verificar(strpos($p3, A::PLATAFORMA_ETAPA[3]) !== false && strpos($p3, 'CASO VIGENTE DE LA PERSONA (etapa 2)') !== false
     && strpos($p3, 'El caso de riego de la persona') !== false && strpos($p3, 'no lo comente ni lo califique') !== false,
     'la propuesta responde el caso vigente de la persona y no califica su análisis');
+// Prueba con la IA real del 30-11-2026: la primera lectura salio de 2.817 palabras (el documento de referencia mide unas 2.300).
+local_chatbot_verificar(strpos($p1, 'límite estricto') !== false && strpos($p1, 'no de extensión') !== false,
+    'la lectura lleva el límite de extensión como estricto y aclara que la referencia no es modelo de extensión');
 local_chatbot_verificar(strpos($p1, 'entre 1.300 y 2.000 palabras') !== false && strpos($p2, '150 a 250 palabras') !== false
     && strpos($p3, 'de 120 a 250 palabras') !== false, 'cada etapa pide la extensión de su formato (documento 2.9)');
 

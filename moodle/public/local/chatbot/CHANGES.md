@@ -1,5 +1,12 @@
 # Changelog
 
+## M1-v1.38.1 (2026-11-30)
+
+**Núcleo: límite de extensión de la lectura.** En la prueba con la IA real, la lectura de la unidad 1 salió de 2.817 palabras
+(el formato pide de 1.300 a 2.000; el aviso del código la marcó como larga). El documento de referencia 2.1 del cliente mide
+2.266 palabras y el modelo lo imitaba. La regla de la lectura dice ahora que el límite es estricto y que la referencia es
+modelo de estructura, no de extensión. Versión `2026113005`, sin cambios en la base.
+
 ## M1-v1.38.0 (2026-11-30)
 
 **Módulo 1 «Núcleo del Ecosistema», Fase 2: ruta formativa base, etapas 1 a 3** (lectura, caso de estudio y propuesta de
