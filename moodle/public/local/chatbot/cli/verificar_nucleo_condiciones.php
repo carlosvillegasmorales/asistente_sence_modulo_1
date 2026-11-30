@@ -102,6 +102,11 @@ $guion = (string) file_get_contents(__DIR__ . '/configurar_nucleo.php');
 local_chatbot_verificar(strpos($guion, "'visibleoncoursepage' => 0") !== false && strpos($guion, 'COMPLETION_TRACKING_MANUAL') !== false
     && strpos($guion, 'COMPLETION_AGGREGATION_ALL') !== false && strpos($guion, "'sin-condiciones'") !== false,
     'el guion crea las actividades ocultas con finalización manual, la finalización del curso y permite retroceder');
+// Decision del cliente del 30-11-2026: «No deben estar bloqueadas, iguales logica que los otros modulos». Por defecto el guion
+// no aplica las restricciones (las pestanas quedan abiertas, como en los Modulos 2 y 3); solo con --condiciones.
+local_chatbot_verificar(strpos($guion, "'condiciones' => false") !== false
+    && strpos($guion, "if (\$options['condiciones'] || \$options['sin-condiciones']) {") !== false,
+    'por decisión del cliente, las pestañas del curso quedan abiertas: el guion solo pone restricciones con --condiciones');
 // Prueba en el VPS propio del 30-11: update_config() recibe sus datos por referencia y una expresion es un error fatal.
 local_chatbot_verificar(strpos($guion, '->update_config((object)') === false && strpos($guion, '->update_config($datoscriterio)') !== false,
     'los datos de la finalización del curso van en una variable (update_config los recibe por referencia)');

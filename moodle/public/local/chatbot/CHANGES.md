@@ -1,5 +1,14 @@
 # Changelog
 
+## M1-v1.46.5 (2026-11-30)
+
+**Núcleo: las pestañas del curso abiertas, como en los Módulos 2 y 3** (pedido del cliente del 30-11: «No deben estar
+bloqueadas, iguales lógica que los otros módulos»; prevalece sobre la Especificación TI, §2). Se quitaron las restricciones de
+acceso y la finalización del curso que puso la v1.46.0 en los cursos 25 (VPS propio) y 10 (cliente), con
+`configurar_nucleo.php --sin-condiciones`. El guion ya no las aplica por defecto: solo con `--condiciones`. El orden sigue
+dentro del asistente, como en los otros módulos: sus páginas no dejan saltarse etapas. Versión `2026113021`, sin cambios en la
+base.
+
 ## M1-v1.46.4 (2026-11-30)
 
 **Núcleo: al tablero se entra igual que en los Módulos 2 y 3.** Botón flotante «Tablero del Módulo 1» en el curso y en las

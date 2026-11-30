@@ -292,6 +292,9 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   `&editarpag=ID`, porque `&editar` ya abre la ficha de la pestaña 1). Una sección editable se guarda en HTML: para saber si está
   vacía o mandarla al asistente usar `plain_text()` / `response_for_prompt()`, nunca `trim()`. Verificador
   `verificar_nucleo_paridad.php`.
+  **Desde v1.46.5 las pestañas del curso van ABIERTAS, como en los Módulos 2 y 3** (el cliente, 30-11: «No deben estar
+  bloqueadas, iguales lógica que los otros módulos»; prevalece sobre la Especificación TI §2): `configurar_nucleo.php` ya no
+  pone restricciones salvo con `--condiciones`, y `--sin-condiciones` las quita. Lo de la v1.46.0 queda disponible, apagado:
   Desde v1.46.0, **condiciones de habilitación del curso** (Especificación TI §2): `classes/nucleo_bridge.php`, mismo patrón que
   `course_bridge` del Módulo 1 anterior. Cinco actividades URL **ocultas en la portada** (`visibleoncoursepage = 0`, necesita
   `allowstealth`) con finalización manual: `NC-PASO-PERFIL`, `-DIAG`, `-RUTA`, `-PROY`, `-PDP`; cada una abre la pestaña siguiente

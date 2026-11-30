@@ -7,16 +7,16 @@
  * 3. Pone al final de cada una de las seis pestanas del curso el boton a la pestana del asistente (classes/nucleo_setup.php).
  * 4. Con --encender, enciende el interruptor «nucleo» (sin esa opcion solo informa su estado).
  * 5. Con --modulo2=ID y --modulo3=ID, fija los cursos de los Modulos 2 y 3 a los que enlaza la pestana 6 (articulacion).
- * 6. Condiciones de habilitacion de la Especificacion TI, seccion 2 (classes/nucleo_bridge.php): una actividad oculta por hito
- *    (NC-PASO-*, finalizacion manual que marca el plugin), la restriccion de acceso de cada pestana con el hito anterior y la
- *    finalizacion del curso con los cinco hitos. Con --sin-condiciones se quitan las restricciones y la finalizacion (las
- *    actividades quedan, sin efecto).
+ * 6. Condiciones de habilitacion de la Especificacion TI, seccion 2 (classes/nucleo_bridge.php), SOLO con --condiciones: una
+ *    actividad oculta por hito, la restriccion de acceso de cada pestana con el hito anterior y la finalizacion del curso. Por
+ *    decision del cliente (30-11-2026) las pestanas van abiertas, como en los Modulos 2 y 3: por defecto no se aplican, y
+ *    --sin-condiciones las quita (las actividades quedan, sin efecto).
  *
  * Idempotente: una segunda pasada no cambia nada. Con --simular muestra lo que haria. El contenido de las pestanas es del
  * cliente y no se toca. Correrlo de nuevo despues de restaurar el curso.
  *
  * Uso (como el usuario del servidor web):
- *   php cli/configurar_nucleo.php --curso=ID [--encender] [--modulo2=ID --modulo3=ID] [--sin-condiciones] [--simular]
+ *   php cli/configurar_nucleo.php --curso=ID [--encender] [--modulo2=ID --modulo3=ID] [--condiciones | --sin-condiciones] [--simular]
  *
  * @package local_chatbot
  */
@@ -34,7 +34,7 @@ use local_chatbot\nucleo_bridge;
 use local_chatbot\nucleo_setup;
 
 [$options, $unrecognised] = cli_get_params(['curso' => 0, 'encender' => false, 'simular' => false, 'modulo2' => 0,
-    'modulo3' => 0, 'sin-condiciones' => false, 'help' => false], ['c' => 'curso', 'h' => 'help']);
+    'modulo3' => 0, 'condiciones' => false, 'sin-condiciones' => false, 'help' => false], ['c' => 'curso', 'h' => 'help']);
 
 if ($options['help'] || empty($options['curso'])) {
     echo "Prepara un curso para el Modulo 1 «Nucleo del Ecosistema»: lista de cursos, sin chat flotante y botones en sus seis pestañas.\n\n"
@@ -163,126 +163,140 @@ if (!$simular && $botones) {
     rebuild_course_cache($cursoid, true);
 }
 
-// 6. Condiciones de habilitacion (Especificacion TI, seccion 2): actividad oculta por hito, restriccion de cada pestana y
-// finalizacion del curso.
-$pestanas = nucleo_setup::tab_sections($secciones);
-$cms = nucleo_bridge::milestone_cms($cursoid);
-if (!$options['sin-condiciones']) {
-    if (!$course->enablecompletion) {
-        $cambios++;
-        echo "  finalización de actividades: se activa en el curso\n";
+// 6. Condiciones de habilitacion de las pestanas del curso. Por decision del cliente (30-11-2026: «No deben estar bloqueadas,
+// iguales logica que los otros modulos») NO se aplican por defecto: el curso muestra todas sus pestanas, como los Modulos 2 y 3,
+// y el orden lo lleva el asistente en sus paginas. --condiciones las aplica (Especificacion TI, seccion 2) y --sin-condiciones
+// las quita.
+if ($options['condiciones'] || $options['sin-condiciones']) {
+    // 6. Condiciones de habilitacion (Especificacion TI, seccion 2): actividad oculta por hito, restriccion de cada pestana y
+    // finalizacion del curso.
+    $pestanas = nucleo_setup::tab_sections($secciones);
+    $cms = nucleo_bridge::milestone_cms($cursoid);
+    if (!$options['sin-condiciones']) {
+        if (!$course->enablecompletion) {
+            $cambios++;
+            echo "  finalización de actividades: se activa en el curso\n";
+            if (!$simular) {
+                $DB->set_field('course', 'enablecompletion', 1, ['id' => $cursoid]);
+                $course->enablecompletion = 1;
+            }
+        }
+        if (!get_config('core', 'allowstealth')) {
+            echo "  AVISO: «allowstealth» está apagado en el sitio: las actividades de los hitos se verán en la portada del curso\n";
+        }
+        foreach (nucleo_bridge::HITOS as $hito => $def) {
+            if (isset($cms[$hito])) {
+                echo "  actividad {$def['code']}: ya existe (en la sección {$cms[$hito]->sectionnum})\n";
+                continue;
+            }
+            $seccion = $pestanas[$def['pestana']];
+            if ($seccion === null) {
+                echo "  actividad {$def['code']}: el curso no tiene la pestaña {$def['pestana']}\n";
+                continue;
+            }
+            $cambios++;
+            echo "  actividad {$def['code']}: se crea, oculta en la portada, en la sección {$seccion} «{$secciones[$seccion]['name']}»\n";
+            if ($simular) {
+                continue;
+            }
+            $modulo = create_module((object) ['modulename' => 'url', 'course' => $cursoid, 'section' => $seccion,
+                'name' => get_string('nc_paso_' . $hito, 'local_chatbot'), 'cmidnumber' => $def['code'],
+                'externalurl' => (new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $cursoid, 'pestana' => $def['pestana']]))->out(false),
+                'display' => RESOURCELIB_DISPLAY_OPEN,
+                'introeditor' => ['text' => '<p>' . get_string('nc_paso_desc', 'local_chatbot') . '</p>', 'format' => FORMAT_HTML,
+                    'itemid' => 0],
+                'visible' => 1, 'visibleoncoursepage' => 0, 'completion' => COMPLETION_TRACKING_MANUAL, 'completionexpected' => 0,
+                'timemodified' => time()]);
+            // create_module lee el codigo como 'cmidnumber': se comprueba, sin codigo la actividad no sirve.
+            if ($DB->get_field('course_modules', 'idnumber', ['id' => $modulo->coursemodule]) !== $def['code']) {
+                set_coursemodule_idnumber($modulo->coursemodule, $def['code']);
+            }
+        }
         if (!$simular) {
-            $DB->set_field('course', 'enablecompletion', 1, ['id' => $cursoid]);
-            $course->enablecompletion = 1;
+            rebuild_course_cache($cursoid, true);
+            $cms = nucleo_bridge::milestone_cms($cursoid);
         }
     }
-    if (!get_config('core', 'allowstealth')) {
-        echo "  AVISO: «allowstealth» está apagado en el sitio: las actividades de los hitos se verán en la portada del curso\n";
-    }
+    $cmids = array_map(static function($cm) {
+        return (int) $cm->id;
+    }, $cms);
     foreach (nucleo_bridge::HITOS as $hito => $def) {
-        if (isset($cms[$hito])) {
-            echo "  actividad {$def['code']}: ya existe (en la sección {$cms[$hito]->sectionnum})\n";
+        $seccion = $pestanas[$def['abre']];
+        if ($seccion === null) {
             continue;
         }
-        $seccion = $pestanas[$def['pestana']];
-        if ($seccion === null) {
-            echo "  actividad {$def['code']}: el curso no tiene la pestaña {$def['pestana']}\n";
+        if (!isset($cmids[$hito])) {
+            if (!$options['sin-condiciones']) {
+                echo "  pestaña {$def['abre']}: se restringe al crear la actividad {$def['code']}\n";
+            }
+            continue;
+        }
+        $fila = $DB->get_record('course_sections', ['course' => $cursoid, 'section' => $seccion], 'id, availability', MUST_EXIST);
+        $nueva = $options['sin-condiciones'] ? nucleo_bridge::availability_without($fila->availability, array_values($cmids))
+            : nucleo_bridge::availability_with($fila->availability, $cmids[$hito]);
+        if ((string) $nueva === (string) $fila->availability) {
+            echo "  pestaña {$def['abre']} «{$secciones[$seccion]['name']}»: " . ($options['sin-condiciones']
+                ? 'sin la condición del Núcleo' : "ya se abre con {$def['code']}") . "\n";
             continue;
         }
         $cambios++;
-        echo "  actividad {$def['code']}: se crea, oculta en la portada, en la sección {$seccion} «{$secciones[$seccion]['name']}»\n";
-        if ($simular) {
-            continue;
+        echo "  pestaña {$def['abre']} «{$secciones[$seccion]['name']}»: " . ($options['sin-condiciones']
+            ? 'se quita la condición del Núcleo' : "se abre al completar {$def['code']}") . "\n";
+        if (!$simular) {
+            $DB->set_field('course_sections', 'availability', $nueva, ['id' => $fila->id]);
         }
-        $modulo = create_module((object) ['modulename' => 'url', 'course' => $cursoid, 'section' => $seccion,
-            'name' => get_string('nc_paso_' . $hito, 'local_chatbot'), 'cmidnumber' => $def['code'],
-            'externalurl' => (new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $cursoid, 'pestana' => $def['pestana']]))->out(false),
-            'display' => RESOURCELIB_DISPLAY_OPEN,
-            'introeditor' => ['text' => '<p>' . get_string('nc_paso_desc', 'local_chatbot') . '</p>', 'format' => FORMAT_HTML,
-                'itemid' => 0],
-            'visible' => 1, 'visibleoncoursepage' => 0, 'completion' => COMPLETION_TRACKING_MANUAL, 'completionexpected' => 0,
-            'timemodified' => time()]);
-        // create_module lee el codigo como 'cmidnumber': se comprueba, sin codigo la actividad no sirve.
-        if ($DB->get_field('course_modules', 'idnumber', ['id' => $modulo->coursemodule]) !== $def['code']) {
-            set_coursemodule_idnumber($modulo->coursemodule, $def['code']);
+    }
+    // Finalizacion del curso con los cinco hitos (el modulo se cierra con el proyecto realimentado y el PDP validado).
+    $actuales = array_map('intval', $DB->get_fieldset_select('course_completion_criteria', 'moduleinstance',
+        'course = ? AND criteriatype = ?', [$cursoid, COMPLETION_CRITERIA_TYPE_ACTIVITY]));
+    sort($actuales);
+    $deseados = $options['sin-condiciones'] ? [] : array_values($cmids);
+    sort($deseados);
+    if ($options['sin-condiciones'] || count($cmids) === count(nucleo_bridge::HITOS)) {
+        if ($actuales === $deseados) {
+            echo '  finalización del curso: ' . ($deseados ? 'ya exige los cinco hitos' : 'sin criterios de actividad') . "\n";
+        } else {
+            $cambios++;
+            echo '  finalización del curso: ' . ($deseados ? 'exigirá los cinco hitos' : 'se quitan los criterios de actividad') . "\n";
+            if (!$simular) {
+                require_once($CFG->dirroot . '/completion/criteria/completion_criteria_activity.php');
+                require_once($CFG->dirroot . '/completion/completion_aggregation.php');
+                $DB->delete_records('course_completion_criteria', ['course' => $cursoid,
+                    'criteriatype' => COMPLETION_CRITERIA_TYPE_ACTIVITY]);
+                if ($deseados) {
+                    // update_config() recibe los datos por referencia: tiene que ser una variable (una expresion es un error fatal).
+                    $datoscriterio = (object) ['id' => $cursoid, 'criteria_activity' => array_fill_keys($deseados, 1)];
+                    (new completion_criteria_activity())->update_config($datoscriterio);
+                    $agregacion = new completion_aggregation(['course' => $cursoid, 'criteriatype' => null]);
+                    $agregacion->setMethod(COMPLETION_AGGREGATION_ALL);
+                    $agregacion->save();
+                }
+            }
         }
+    } else {
+        echo '  finalización del curso: ' . ($simular ? 'exigirá los cinco hitos, al crear sus actividades'
+            : 'faltan actividades de hitos, no se cambia') . "\n";
     }
     if (!$simular) {
         rebuild_course_cache($cursoid, true);
-        $cms = nucleo_bridge::milestone_cms($cursoid);
-    }
-}
-$cmids = array_map(static function($cm) {
-    return (int) $cm->id;
-}, $cms);
-foreach (nucleo_bridge::HITOS as $hito => $def) {
-    $seccion = $pestanas[$def['abre']];
-    if ($seccion === null) {
-        continue;
-    }
-    if (!isset($cmids[$hito])) {
-        if (!$options['sin-condiciones']) {
-            echo "  pestaña {$def['abre']}: se restringe al crear la actividad {$def['code']}\n";
-        }
-        continue;
-    }
-    $fila = $DB->get_record('course_sections', ['course' => $cursoid, 'section' => $seccion], 'id, availability', MUST_EXIST);
-    $nueva = $options['sin-condiciones'] ? nucleo_bridge::availability_without($fila->availability, array_values($cmids))
-        : nucleo_bridge::availability_with($fila->availability, $cmids[$hito]);
-    if ((string) $nueva === (string) $fila->availability) {
-        echo "  pestaña {$def['abre']} «{$secciones[$seccion]['name']}»: " . ($options['sin-condiciones']
-            ? 'sin la condición del Núcleo' : "ya se abre con {$def['code']}") . "\n";
-        continue;
-    }
-    $cambios++;
-    echo "  pestaña {$def['abre']} «{$secciones[$seccion]['name']}»: " . ($options['sin-condiciones']
-        ? 'se quita la condición del Núcleo' : "se abre al completar {$def['code']}") . "\n";
-    if (!$simular) {
-        $DB->set_field('course_sections', 'availability', $nueva, ['id' => $fila->id]);
-    }
-}
-// Finalizacion del curso con los cinco hitos (el modulo se cierra con el proyecto realimentado y el PDP validado).
-$actuales = array_map('intval', $DB->get_fieldset_select('course_completion_criteria', 'moduleinstance',
-    'course = ? AND criteriatype = ?', [$cursoid, COMPLETION_CRITERIA_TYPE_ACTIVITY]));
-sort($actuales);
-$deseados = $options['sin-condiciones'] ? [] : array_values($cmids);
-sort($deseados);
-if ($options['sin-condiciones'] || count($cmids) === count(nucleo_bridge::HITOS)) {
-    if ($actuales === $deseados) {
-        echo '  finalización del curso: ' . ($deseados ? 'ya exige los cinco hitos' : 'sin criterios de actividad') . "\n";
-    } else {
-        $cambios++;
-        echo '  finalización del curso: ' . ($deseados ? 'exigirá los cinco hitos' : 'se quitan los criterios de actividad') . "\n";
-        if (!$simular) {
-            require_once($CFG->dirroot . '/completion/criteria/completion_criteria_activity.php');
-            require_once($CFG->dirroot . '/completion/completion_aggregation.php');
-            $DB->delete_records('course_completion_criteria', ['course' => $cursoid,
-                'criteriatype' => COMPLETION_CRITERIA_TYPE_ACTIVITY]);
-            if ($deseados) {
-                // update_config() recibe los datos por referencia: tiene que ser una variable (una expresion es un error fatal).
-                $datoscriterio = (object) ['id' => $cursoid, 'criteria_activity' => array_fill_keys($deseados, 1)];
-                (new completion_criteria_activity())->update_config($datoscriterio);
-                $agregacion = new completion_aggregation(['course' => $cursoid, 'criteriatype' => null]);
-                $agregacion->setMethod(COMPLETION_AGGREGATION_ALL);
-                $agregacion->save();
+        // Quien ya avanzo no debe encontrar cerradas sus pestanas: se marcan sus hitos de inmediato.
+        if (!$options['sin-condiciones'] && count($cmids) === count(nucleo_bridge::HITOS)) {
+            $personas = 0;
+            $marcas = 0;
+            foreach (get_enrolled_users(context_course::instance($cursoid), '', 0, 'u.id') as $u) {
+                $marcas += count(nucleo_bridge::sync((int) $u->id, $cursoid));
+                $personas++;
             }
+            echo "  hitos de las personas inscritas: {$personas} revisadas, {$marcas} marca(s) puestas al día\n";
         }
     }
 } else {
-    echo '  finalización del curso: ' . ($simular ? 'exigirá los cinco hitos, al crear sus actividades'
-        : 'faltan actividades de hitos, no se cambia') . "\n";
-}
-if (!$simular) {
-    rebuild_course_cache($cursoid, true);
-    // Quien ya avanzo no debe encontrar cerradas sus pestanas: se marcan sus hitos de inmediato.
-    if (!$options['sin-condiciones'] && count($cmids) === count(nucleo_bridge::HITOS)) {
-        $personas = 0;
-        $marcas = 0;
-        foreach (get_enrolled_users(context_course::instance($cursoid), '', 0, 'u.id') as $u) {
-            $marcas += count(nucleo_bridge::sync((int) $u->id, $cursoid));
-            $personas++;
-        }
-        echo "  hitos de las personas inscritas: {$personas} revisadas, {$marcas} marca(s) puestas al día\n";
+    $restringidas = 0;
+    foreach ($DB->get_records('course_sections', ['course' => $cursoid], '', 'id, availability') as $fila) {
+        $restringidas += strpos((string) $fila->availability, '"completion"') !== false ? 1 : 0;
     }
+    echo '  condiciones de habilitación: no se aplican (pestañas abiertas, como los Módulos 2 y 3)'
+        . ($restringidas ? " — AVISO: {$restringidas} pestaña(s) con restricción de finalización; para quitarlas: --sin-condiciones" : '') . "
+";
 }
 echo $cambios ? ($simular ? "Simulación: {$cambios} cambio(s) por hacer.\n" : "Listo: {$cambios} cambio(s).\n") : "Sin cambios.\n";
