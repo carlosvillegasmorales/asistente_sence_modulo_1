@@ -1,5 +1,25 @@
 # Changelog
 
+## M1-v1.38.0 (2026-11-30)
+
+**Módulo 1 «Núcleo del Ecosistema», Fase 2: ruta formativa base, etapas 1 a 3** (lectura, caso de estudio y propuesta de
+solución de cada unidad). El quiz formativo (etapa 4) queda pendiente de la decisión del cliente sobre la opción A (quiz dentro
+de la página). Versión `2026113004`, sin cambios en la base.
+
+- **Unidades** (`classes/nucleo_unidades.php`, generado por `tools/libreria/generar_unidades_nucleo.py` desde la matriz de
+  consistencia): nombre, aprendizaje esperado y criterios textuales, y la correspondencia de tareas del caso y preguntas del
+  quiz por criterio. La plataforma los muestra en el encabezado de cada etapa y se los entrega al asistente como fijos (REGLA 2).
+- **Pestaña 3** (`nucleo.php?pestana=3&unidad=U&etapa=E`): las cuatro unidades con su estado y, en la unidad abierta, sus cuatro
+  etapas. Cada etapa la prepara el asistente después de la confirmación de la anterior. El caso trae la sección editable «Mi
+  análisis» (no se califica) y la propuesta de solución se muestra al lado de ese análisis para compararlos. Si el caso cambia
+  después de preparar la propuesta, la página avisa y ofrece una nueva.
+- **Pedido de cada etapa** (`nucleo_asistente`): la sección de la pestaña 3 del prompt maestro, el formato del documento 2.9 de
+  esa etapa, la unidad con su nivel calculado por el código y las dimensiones con brecha (para los errores frecuentes), la
+  librería de la tarea `n3uXeY` y, en la propuesta, el caso vigente de la persona.
+- **Revisión del formato por el código** (`stage_warnings()`): extensión de la lectura (1.300 a 2.000 palabras), «Ideas clave»,
+  «Referencias», «Orientaciones para responder» y los tres criterios en las tareas; la persona ve los avisos y puede pedir un ajuste.
+- **Verificador** `verificar_nucleo_fase2.php` (22 casos).
+
 ## M1-v1.37.1 (2026-11-30)
 
 **Núcleo: ajustes del pedido al asistente tras la primera prueba con la IA real** (Gemini, VPS propio, curso 25). Versión

@@ -137,11 +137,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
     $id = optional_param('id', 0, PARAM_INT);
     $propia = $id ? $DB->get_record('local_chatbot_nucleo_pagina', ['id' => $id, 'userid' => $USER->id, 'courseid' => $courseid]) : null;
     if ($propia) {
-        $vuelta = $url($pestana ?: 1);
+        $vuelta = $url($pestana ?: 1, array_filter(['unidad' => $unidad, 'etapa' => optional_param('etapa', 0, PARAM_INT)]));
         if ($action === 'aceptar') {
             nucleo_asistente::save($id, $USER->id, optional_param('respuesta', null, PARAM_TEXT), true);
             $modelo = ruta_nucleo::model(ruta_nucleo::state($USER->id, $courseid));
-            redirect($url((int) $modelo['siguiente'][2]), get_string('nc_pagina_aceptada', 'local_chatbot'), null,
+            [, , $sp, $su] = $modelo['siguiente'];
+            redirect($url((int) $sp, $su ? ['unidad' => (int) $su] : []), get_string('nc_pagina_aceptada', 'local_chatbot'), null,
                 \core\output\notification::NOTIFY_SUCCESS);
         }
         if ($action === 'comentar') {
@@ -183,23 +184,28 @@ $PAGE->set_url($url($pestana, $unidad ? ['unidad' => $unidad] : []));
  * @param int $pestana
  * @param string $antes HTML que la plataforma pone antes del texto del asistente (calculado por el codigo).
  * @param string $despues HTML que la plataforma pone despues del texto del asistente.
- * @param bool $comentario Si lleva la seccion editable de comentarios.
+ * @param string $comentario Rotulo de la seccion editable de la persona ('' si la pagina no la lleva).
+ * @param array $extra Parametros de la pantalla que se conservan (unidad, etapa).
  * @return string
  */
 function local_chatbot_nucleo_pagina(?\stdClass $fila, int $pestana, string $antes = '', string $despues = '',
-        bool $comentario = false): string {
+        string $comentario = '', array $extra = []): string {
     global $courseid;
     if (!$fila) {
         return '';
     }
-    $accion = (new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $courseid, 'pestana' => $pestana]))->out(false);
+    $accion = (new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $courseid, 'pestana' => $pestana] + $extra))->out(false);
     $oculto = '<input type="hidden" name="sesskey" value="' . sesskey() . '"><input type="hidden" name="id" value="'
         . (int) $fila->id . '"><input type="hidden" name="pestana" value="' . $pestana . '">';
+    foreach ($extra as $k => $v) {
+        $oculto .= '<input type="hidden" name="' . s($k) . '" value="' . (int) $v . '">';
+    }
     if (in_array($fila->generacion, [nucleo_asistente::PENDIENTE, nucleo_asistente::PROCESANDO], true)) {
         return $antes . '<div class="card shadow-sm border-0 mb-4" id="nucleo-generando" role="status" data-id="' . (int) $fila->id
             . '" data-estado="' . s($fila->generacion) . '" data-url="' . s((new moodle_url('/local/chatbot/nucleo.php',
             ['courseid' => $courseid]))->out(false)) . '" data-sesskey="' . sesskey() . '" data-volver="'
-            . s((new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $courseid, 'pestana' => $pestana, 'g' => time()]))->out(false))
+            . s((new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $courseid, 'pestana' => $pestana] + $extra
+                + ['g' => time()]))->out(false))
             . '"><div class="card-body"><h5 class="mb-2"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>'
             . get_string('nc_generando', 'local_chatbot') . '</h5><p class="small text-muted mb-0">'
             . get_string('nc_generando_largo', 'local_chatbot') . '</p></div></div>' . $despues;
@@ -242,20 +248,29 @@ function local_chatbot_nucleo_pagina(?\stdClass $fila, int $pestana, string $ant
         $html .= '</div></div>';
     }
 
-    // Seccion editable (comentarios sobre el contexto) y confirmacion.
-    if ($comentario) {
-        $html .= '<form method="post" action="' . $accion . '" class="mb-3">' . $oculto . '<input type="hidden" name="action" value="comentar">'
-            . '<label class="form-label fw-medium" for="nucleo-respuesta">' . get_string('nc_comentario', 'local_chatbot') . '</label>'
-            . '<textarea class="form-control mb-2" rows="3" id="nucleo-respuesta" name="respuesta" maxlength="4000">'
-            . s((string) $fila->respuesta) . '</textarea><button class="btn btn-sm btn-outline-secondary" type="submit">'
-            . get_string('nc_comentario_guardar', 'local_chatbot') . '</button></form>';
+    // Seccion editable de la persona y confirmacion, en un solo formulario: lo escrito no se pierde al confirmar.
+    $aceptada = $fila->estado === nucleo::ACEPTADO;
+    if ($comentario !== '' || !$aceptada) {
+        $html .= '<form method="post" action="' . $accion . '" class="mb-3">' . $oculto;
+        if ($comentario !== '') {
+            $html .= '<label class="form-label fw-medium" for="nucleo-respuesta">' . s($comentario) . '</label>'
+                . '<textarea class="form-control mb-2" rows="5" id="nucleo-respuesta" name="respuesta" maxlength="4000">'
+                . s((string) $fila->respuesta) . '</textarea>';
+        }
+        $html .= '<div class="d-flex flex-wrap gap-2">';
+        if ($comentario !== '') {
+            $html .= '<button class="btn btn-outline-secondary" type="submit" name="action" value="comentar">'
+                . get_string('nc_comentario_guardar', 'local_chatbot') . '</button>';
+        }
+        if (!$aceptada) {
+            $html .= '<button class="btn btn-success" type="submit" name="action" value="aceptar">'
+                . get_string('nc_confirmar_avanzar', 'local_chatbot') . '</button>';
+        }
+        $html .= '</div></form>';
     }
-    if ($fila->estado === nucleo::ACEPTADO) {
+    if ($aceptada) {
         $html .= '<div class="alert alert-success small">' . get_string('nc_pagina_confirmada', 'local_chatbot', userdate((int) $fila->timeaccepted))
             . '</div>';
-    } else {
-        $html .= '<form method="post" action="' . $accion . '" class="mb-3">' . $oculto . '<input type="hidden" name="action" value="aceptar">'
-            . '<button class="btn btn-success" type="submit">' . get_string('nc_confirmar_avanzar', 'local_chatbot') . '</button></form>';
     }
 
     // Formulario de ajustes.
@@ -349,20 +364,107 @@ if ($modelo['pasos'][$pestana]['locked']) {
         }
         $matriz = '<h3 class="h5">' . get_string('nc_matriz_titulo', 'local_chatbot') . '</h3>' . nucleo_form::gap_matrix($diag->result)
             . '<p class="small text-muted">' . get_string('nc_matriz_nota', 'local_chatbot') . '</p>';
-        echo local_chatbot_nucleo_pagina($pagina, 2, $matriz, '', true);
+        echo local_chatbot_nucleo_pagina($pagina, 2, $matriz, '', get_string('nc_comentario', 'local_chatbot'));
+    }
+} else if ($pestana === 3) {
+    // Las cuatro unidades, con su estado; una unidad abierta se trabaja por etapas (Arquitectura, seccion 5.2).
+    echo '<div class="list-group mb-3">';
+    foreach ($modelo['unidades'] as $u => $x) {
+        $txt = $x['done'] ? get_string('nc_unit_done', 'local_chatbot')
+            : ($x['locked'] ? get_string('nc_unit_locked', 'local_chatbot') : get_string('nc_unit_open', 'local_chatbot'));
+        $rotulo = get_string('nc_unit', 'local_chatbot', $u) . ' · ' . s(get_string('nc_unit' . $u . '_name', 'local_chatbot'))
+            . ' <span class="badge ' . ($x['done'] ? 'bg-success' : 'bg-secondary') . ' ms-2">' . s($txt) . '</span>';
+        echo $x['locked'] ? '<span class="list-group-item text-muted">' . $rotulo . '</span>'
+            : '<a class="list-group-item list-group-item-action' . ($u === $unidad ? ' active' : '') . '" href="'
+                . $url(3, ['unidad' => $u])->out() . '">' . $rotulo . '</a>';
+    }
+    echo '</div>';
+    if ($unidad < 1) {
+        echo $OUTPUT->notification(get_string('nc_elegir_unidad', 'local_chatbot'), 'info');
+    } else if ($modelo['unidades'][$unidad]['locked']) {
+        echo $OUTPUT->notification(get_string('nc_unit_locked', 'local_chatbot'), 'warning');
+    } else {
+        $aceptadas = array_map('intval', (array) ($estado['etapas'][$unidad] ?? []));
+        $etapa = optional_param('etapa', 0, PARAM_INT);
+        if ($etapa < 1 || $etapa > 4) {
+            $etapa = 4;
+            foreach ([1, 2, 3] as $k) {
+                if (!in_array($k, $aceptadas, true)) {
+                    $etapa = $k;
+                    break;
+                }
+            }
+        }
+        // Las cuatro etapas de la unidad.
+        echo '<ul class="nav nav-pills flex-wrap gap-1 mb-3">';
+        foreach (nucleo::ETAPAS as $k => $clave) {
+            $hecha = in_array($k, $aceptadas, true);
+            $abierta = $k === 4 ? ($hecha || in_array(3, $aceptadas, true)) : ($hecha || nucleo_asistente::stage_open($estado, $unidad, $k));
+            $rotulo = ($hecha ? '✓ ' : ($abierta ? '' : '🔒 ')) . $k . '. ' . get_string('nc_stage' . $k, 'local_chatbot');
+            echo '<li class="nav-item">' . ($abierta ? '<a class="nav-link' . ($k === $etapa ? ' active' : '') . '" href="'
+                . $url(3, ['unidad' => $unidad, 'etapa' => $k])->out() . '">' . $rotulo . '</a>'
+                : '<span class="nav-link disabled">' . $rotulo . '</span>') . '</li>';
+        }
+        echo '</ul>';
+        // Encabezado de la pagina (formato comun): unidad, etapa, aprendizaje esperado y criterios, fijos.
+        $info = \local_chatbot\nucleo_unidades::UNIDADES[$unidad];
+        $encabezado = '<div class="card mb-3" style="border-left: 4px solid #20639b;"><div class="card-body small">'
+            . '<div class="fw-bold mb-1">' . get_string('nc_unit', 'local_chatbot', $unidad) . ' · ' . s($info['nombre']) . ' — '
+            . get_string('nc_etapa_n', 'local_chatbot', (object) ['n' => $etapa, 'nombre' => get_string('nc_stage' . $etapa, 'local_chatbot')])
+            . '</div><div><strong>' . get_string('nc_ae', 'local_chatbot') . ':</strong> ' . s($info['ae']) . '</div><div class="mt-1"><strong>'
+            . get_string('nc_criterios', 'local_chatbot') . ':</strong></div><ul class="mb-0">';
+        foreach ($info['criterios'] as $codigo => $texto) {
+            $encabezado .= '<li>' . s($codigo . ' ' . $texto) . '</li>';
+        }
+        $encabezado .= '</ul></div></div>';
+        $extra = ['unidad' => $unidad, 'etapa' => $etapa];
+        if ($etapa === 4) {
+            echo $encabezado . $OUTPUT->notification(get_string('nc_quiz_proximamente', 'local_chatbot'), 'info');
+        } else if (!nucleo_asistente::stage_open($estado, $unidad, $etapa)) {
+            echo $encabezado . $OUTPUT->notification(get_string('nc_etapa_previa', 'local_chatbot'), 'warning');
+        } else {
+            $tipo = nucleo::stage_type($unidad, $etapa);
+            $fila = nucleo_asistente::get_page($USER->id, $courseid, $tipo);
+            if (!$fila) {
+                nucleo_asistente::request($USER->id, $courseid, $tipo);
+                $fila = nucleo_asistente::get_page($USER->id, $courseid, $tipo);
+            }
+            $avisos = (array) (((array) json_decode((string) ($fila->contexto ?? ''), true))['avisos'] ?? []);
+            if ($avisos && $fila->generacion === nucleo_asistente::LISTO) {
+                $encabezado .= '<div class="alert alert-info small"><strong>' . get_string('nc_avisos_titulo', 'local_chatbot') . '</strong><ul class="mb-0">';
+                foreach ($avisos as $a) {
+                    $encabezado .= '<li>' . get_string('nc_aviso_' . $a, 'local_chatbot') . '</li>';
+                }
+                $encabezado .= '</ul></div>';
+            }
+            $comentario = $etapa === 2 ? get_string('nc_mi_analisis', 'local_chatbot') : '';
+            $analisis = '';
+            if ($etapa === 3) {
+                $caso = nucleo_asistente::get_page($USER->id, $courseid, nucleo::stage_type($unidad, 2));
+                $analisis = $caso ? trim((string) $caso->respuesta) : '';
+                // La propuesta responde un caso: si el caso cambio despues, se avisa y se ofrece generarla de nuevo.
+                $base = (string) (((array) json_decode((string) $fila->contexto, true))['base'] ?? '');
+                if ($caso && $fila->generacion === nucleo_asistente::LISTO && $base !== '' && $base !== sha1((string) $caso->contenido)) {
+                    $encabezado .= '<div class="alert alert-info small"><form method="post" action="' . $url(3, $extra)->out(false)
+                        . '" class="d-inline"><input type="hidden" name="sesskey" value="' . sesskey() . '"><input type="hidden" name="id" value="'
+                        . (int) $fila->id . '"><input type="hidden" name="action" value="regenerar"><input type="hidden" name="unidad" value="'
+                        . $unidad . '"><input type="hidden" name="etapa" value="3">' . get_string('nc_caso_cambio', 'local_chatbot')
+                        . ' <button class="btn btn-sm btn-outline-primary ms-1" type="submit">' . get_string('nc_regenerar', 'local_chatbot')
+                        . '</button></form></div>';
+                }
+            }
+            if ($analisis !== '') {
+                // La propuesta al lado del analisis de la persona, para que los compare (documento 2.9, seccion 4.2).
+                echo $encabezado . '<div class="row"><div class="col-lg-4"><div class="card mb-3 bg-light"><div class="card-body">'
+                    . '<h3 class="h6">' . get_string('nc_su_analisis', 'local_chatbot') . '</h3><div class="small" style="white-space: pre-wrap;">'
+                    . s($analisis) . '</div></div></div></div><div class="col-lg-8">'
+                    . local_chatbot_nucleo_pagina($fila, 3, '', '', '', $extra) . '</div></div>';
+            } else {
+                echo local_chatbot_nucleo_pagina($fila, 3, $encabezado, '', $comentario, $extra);
+            }
+        }
     }
 } else {
-    if ($pestana === 3) {
-        echo '<ol class="list-group list-group-numbered mb-3">';
-        foreach ($modelo['unidades'] as $u => $x) {
-            $txt = $x['done'] ? get_string('nc_unit_done', 'local_chatbot')
-                : ($x['locked'] ? get_string('nc_unit_locked', 'local_chatbot') : get_string('nc_unit_open', 'local_chatbot'));
-            echo '<li class="list-group-item' . ($u === $unidad ? ' active' : '') . '">' . get_string('nc_unit', 'local_chatbot', $u)
-                . ' · ' . s(get_string('nc_unit' . $u . '_name', 'local_chatbot')) . ' <span class="badge bg-secondary ms-2">' . s($txt)
-                . '</span></li>';
-        }
-        echo '</ol>';
-    }
     echo $OUTPUT->notification(get_string('nc_construccion', 'local_chatbot'), 'info');
 }
 

@@ -275,6 +275,10 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   código), `nucleo_prompt` (prompt maestro textual por bloques, **generado** por `tools/libreria/generar_prompt_nucleo.py`: no
   editar a mano) y `nucleo_asistente` (pedidos y páginas, mismo motor de los Módulos 2 y 3). El calendario y la matriz de brechas
   los arma el código; el modelo escribe solo la bienvenida y la síntesis. Verificador `verificar_nucleo_fase1.php`.
+  Desde v1.38.0 (Fase 2, ruta base, etapas 1 a 3): `nucleo_unidades` (aprendizaje esperado y criterios fijos de las cuatro
+  unidades, **generado** por `tools/libreria/generar_unidades_nucleo.py`); páginas `uXeY` (`nucleo::stage_type()`) con
+  `nucleo_asistente::task_of()`, `unit_text()`, `stage_open()` y `stage_warnings()`. El quiz (etapa 4) no existe todavía: una
+  unidad se completa al responderlo, así que en pantalla solo se trabaja la unidad 1. Verificador `verificar_nucleo_fase2.php`.
 - `cli/preparar_curso.php` — crea las actividades del puente en un curso.
   El campo correcto para el código de actividad en `create_module()` es
   **`cmidnumber`**, no `idnumber` (ese se ignora en silencio).

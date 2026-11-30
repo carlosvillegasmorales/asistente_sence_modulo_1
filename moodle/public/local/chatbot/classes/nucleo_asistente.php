@@ -60,25 +60,165 @@ class nucleo_asistente {
             . '- No muestre la clave de la parte E ni la correspondencia de ítems y dimensiones.',
     ];
 
+    /** @var string Reglas de la plataforma comunes a las etapas de la ruta formativa base (pestana 3). */
+    const PLATAFORMA_RUTA = '- La plataforma ya muestra en el encabezado la unidad, la etapa, el aprendizaje esperado y los criterios, '
+        . 'y la nota de contexto: no los repita.' . "\n"
+        . '- El aprendizaje esperado y los criterios son exactamente los que se indican abajo: no los modifique (REGLA 2).' . "\n"
+        . '- Use los documentos de referencia de la unidad, en la librería, como fuente conceptual y modelo de calidad: mantenga '
+        . 'sus conceptos, sus anclajes en EDECOMP con página y su estructura; contextualice los ejemplos con la ficha de perfil y '
+        . 'ajuste la profundidad al nivel de la unidad que se indica abajo.';
+
+    /** @var array Reglas de la plataforma propias de cada etapa de la ruta (documento 2.9, secciones 2 a 4). */
+    const PLATAFORMA_ETAPA = [
+        1 => '- Entregue solo la lectura (etapa 1), con el formato del documento 2.9, sección 2: ficha (como tabla: unidad de '
+            . 'competencia, fuentes y tiempo estimado de lectura; el aprendizaje esperado y los criterios ya están en el '
+            . 'encabezado), introducción, entre cuatro y siete apartados que indiquen el criterio al que responden, al menos un '
+            . 'ejemplo aplicado por criterio, implicancias para la práctica, «Ideas clave» (cuatro) y «Referencias». Extensión '
+            . 'total: entre 1.300 y 2.000 palabras.',
+        2 => '- Entregue solo el caso de estudio (etapa 2), con el formato del documento 2.9, sección 3: título, presentación '
+            . '(150 a 250 palabras), tabla de antecedentes, desafío, tabla de cuatro tareas con su criterio (todos los criterios '
+            . 'cubiertos) y «Orientaciones para responder» (50 a 90 palabras). Sitúe el caso según el nivel: práctica propia '
+            . '(inicial), curso de aplicación (intermedio), o equipo, institución o más restricciones (avanzado). Los antecedentes '
+            . 'deben traer los datos que las tareas exigen. No incluya la solución ni la sugiera.' . "\n"
+            . '- La sección editable «Mi análisis» la agrega la plataforma al final: no la escriba.',
+        3 => '- Entregue solo la propuesta de solución (etapa 3), con el formato del documento 2.9, sección 4: advertencia '
+            . 'inicial, una respuesta por cada tarea del caso vigente (que va abajo) con su criterio, de 120 a 250 palabras, con '
+            . 'tablas cuando ordenen la respuesta, alternativas descartadas cuando la tarea pide seleccionar y «Errores frecuentes» '
+            . 'de las dimensiones con brecha (40 a 80 palabras).' . "\n"
+            . '- Si la persona escribió su análisis, la plataforma lo muestra al lado: no lo comente ni lo califique.',
+    ];
+
+    /**
+     * Tarea de la libreria, bloque del prompt maestro, unidad y etapa de un tipo de pagina. Funcion pura.
+     *
+     * @param string $tipo bienvenida, diagnostico o uXeY (etapas 1 a 3 de la ruta; el quiz, etapa 4, aun no se genera).
+     * @return array|null [tarea, bloque, unidad, etapa] o null si el tipo no se genera.
+     */
+    public static function task_of(string $tipo): ?array {
+        if (isset(self::TIPOS[$tipo])) {
+            return [self::TIPOS[$tipo][0], self::TIPOS[$tipo][1], 0, 0];
+        }
+        if (preg_match('/^u([1-4])e([1-3])$/', $tipo, $m)) {
+            return ['n3u' . $m[1] . 'e' . $m[2], 'p3', (int) $m[1], (int) $m[2]];
+        }
+        return null;
+    }
+
+    /**
+     * La unidad en texto para el pedido de una etapa: aprendizaje esperado y criterios fijos, nivel de la unidad y estado de
+     * sus dimensiones (calculados por la plataforma). Funcion pura.
+     *
+     * @param int $unidad
+     * @param array $resultado Resultado del diagnostico (nucleo_diagnostico::compute()).
+     * @return string
+     */
+    public static function unit_text(int $unidad, array $resultado): string {
+        $u = nucleo_unidades::UNIDADES[$unidad];
+        $lineas = ['UNIDAD ' . $unidad . ': ' . $u['nombre'], 'APRENDIZAJE ESPERADO (fijo): ' . $u['ae'], 'CRITERIOS DE EVALUACIÓN (fijos):'];
+        foreach ($u['criterios'] as $codigo => $texto) {
+            $lineas[] = '- ' . $codigo . ' ' . $texto;
+        }
+        $lineas[] = 'NIVEL DE LA UNIDAD (calculado por la plataforma): ' . nucleo_diagnostico::unit_level($resultado, $unidad);
+        $brechas = [];
+        foreach (nucleo_diagnostico::UNIDADES[$unidad] as $d) {
+            $x = $resultado['dimensiones'][$d] ?? null;
+            if (!$x) {
+                continue;
+            }
+            $lineas[] = '- ' . $d . '. ' . $x['nombre'] . ': nivel final ' . $x['final'] . ($x['alertas']
+                ? '; alertas: ' . str_replace('_', ' ', implode(', ', $x['alertas'])) : '');
+            if ($x['final'] === nucleo_diagnostico::INICIAL || $x['prioridad']) {
+                $brechas[] = $d;
+            }
+        }
+        $lineas[] = 'DIMENSIONES CON BRECHA (para los errores frecuentes): ' . ($brechas ? implode(', ', $brechas) : 'ninguna');
+        return implode("\n", $lineas);
+    }
+
+    /**
+     * Lo que falta en una etapa de la ruta segun su formato (documento 2.9), revisado por el codigo. Funcion pura.
+     *
+     * @param int $unidad
+     * @param int $etapa 1 lectura, 2 caso, 3 propuesta.
+     * @param string $html Producto.
+     * @return string[] Avisos: corta, larga, sin_ideas, sin_referencias, sin_orientaciones, criterios.
+     */
+    public static function stage_warnings(int $unidad, int $etapa, string $html): array {
+        $texto = html_entity_decode(strip_tags(str_replace(['</p>', '</li>', '</td>', '<br'], [' </p>', ' </li>', ' </td>', ' <br'],
+            $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $avisos = [];
+        if ($etapa === 1) {
+            $palabras = str_word_count($texto, 0, 'áéíóúüñÁÉÍÓÚÜÑ0123456789');
+            if ($palabras < 1200) {
+                $avisos[] = 'corta';
+            } else if ($palabras > 2200) {
+                $avisos[] = 'larga';
+            }
+            if (mb_stripos($texto, 'ideas clave') === false) {
+                $avisos[] = 'sin_ideas';
+            }
+            if (mb_stripos($texto, 'referencias') === false) {
+                $avisos[] = 'sin_referencias';
+            }
+        }
+        if ($etapa === 2 && mb_stripos($texto, 'orientaciones') === false) {
+            $avisos[] = 'sin_orientaciones';
+        }
+        if ($etapa === 2 || $etapa === 3) {
+            foreach (array_keys(nucleo_unidades::UNIDADES[$unidad]['criterios']) as $codigo) {
+                if (strpos($texto, (string) $codigo) === false) {
+                    $avisos[] = 'criterios';
+                    break;
+                }
+            }
+        }
+        return $avisos;
+    }
+
+    /**
+     * Si una etapa de la ruta se puede generar: la unidad esta abierta y la etapa anterior, confirmada. Funcion pura.
+     *
+     * @param array $estado Entrada de ruta_nucleo::model() (state()).
+     * @param int $unidad
+     * @param int $etapa 1 a 3.
+     * @return bool
+     */
+    public static function stage_open(array $estado, int $unidad, int $etapa): bool {
+        $modelo = ruta_nucleo::model($estado);
+        if ($unidad < 1 || $unidad > nucleo::UNIDADES || $etapa < 1 || $etapa > 3 || $modelo['unidades'][$unidad]['locked']) {
+            return false;
+        }
+        return $etapa === 1 || in_array($etapa - 1, array_map('intval', (array) (($estado['etapas'] ?? [])[$unidad] ?? [])), true);
+    }
+
     /**
      * Pedido al modelo para una pagina. Funcion pura.
      *
-     * @param string $tipo Tipo de pagina (TIPOS).
-     * @param array $c perfil (texto de la ficha), calendario (texto), diagnostico (texto del resultado), ajustes (solicitud de
-     *        la persona, si regenera por ajuste) y actual (texto vigente de la pagina, en un ajuste).
+     * @param string $tipo Tipo de pagina (task_of()).
+     * @param array $c perfil (texto de la ficha), calendario (texto), diagnostico (texto del resultado), unidad (texto de la
+     *        unidad, en la ruta), caso (caso vigente, en la propuesta), ajustes (solicitud de la persona, si regenera por
+     *        ajuste) y actual (texto vigente de la pagina, en un ajuste).
      * @return string
      */
     public static function build_prompt(string $tipo, array $c): string {
         $b = nucleo_prompt::BLOQUES;
-        $partes = [$b['rol'], $b['interaccion'], $b['gobernanza'], $b['economia'], $b['formato'], $b[self::TIPOS[$tipo][1]],
-            $b['calidad']];
+        [, $bloque, , $etapa] = self::task_of($tipo);
+        $partes = [$b['rol'], $b['interaccion'], $b['gobernanza'], $b['economia'], $b['formato'], $b[$bloque], $b['calidad']];
         $ajustes = trim((string) ($c['ajustes'] ?? ''));
         if ($ajustes !== '') {
             $partes[] = $b['ajustes'];
         }
-        $partes[] = self::PLATAFORMA . "\n" . (self::PLATAFORMA_TIPO[$tipo] ?? '');
+        $partes[] = self::PLATAFORMA . "\n" . ($etapa ? self::PLATAFORMA_RUTA . "\n" . self::PLATAFORMA_ETAPA[$etapa]
+            : (self::PLATAFORMA_TIPO[$tipo] ?? ''));
         $datos = ['DATOS DE LA PERSONA FACILITADORA (identificador seudonimizado; no se envían nombre ni correo)',
             'FICHA DE PERFIL VIGENTE:', (string) ($c['perfil'] ?? '')];
+        if ($etapa) {
+            $datos[] = (string) ($c['unidad'] ?? '');
+        }
+        if ($etapa === 3) {
+            $datos[] = 'CASO VIGENTE DE LA PERSONA (etapa 2), cuyas tareas debe responder:';
+            $datos[] = (string) ($c['caso'] ?? '');
+        }
         if ($tipo === 'bienvenida') {
             $datos[] = 'CALENDARIO ESTIMADO (calculado por la plataforma):';
             $datos[] = (string) ($c['calendario'] ?? '');
@@ -229,9 +369,11 @@ class nucleo_asistente {
      * @return array [estado, campos a guardar].
      */
     private static function generate(\stdClass $fila): array {
-        if (!isset(self::TIPOS[$fila->tipo])) {
+        $tarea = self::task_of((string) $fila->tipo);
+        if ($tarea === null) {
             return [self::ERROR, ['error' => 'tipo']];
         }
+        [, , $unidad, $etapa] = $tarea;
         if (!ai\provider_factory::is_configured()) {
             return [self::ERROR, ['error' => 'sinclave']];
         }
@@ -242,18 +384,32 @@ class nucleo_asistente {
         $c = ['perfil' => pseudonymizer::scrub(nucleo_perfil::to_text($perfil->data)), 'ajustes' => (string) $fila->ajustes,
             'actual' => $fila->contenido ? html_to_text((string) $fila->contenido, 0, false) : ''];
         $huella = [$fila->tipo, (int) $perfil->version];
+        $nivel = '';
+        $base = '';
         if ($fila->tipo === 'bienvenida') {
             $c['calendario'] = self::calendar_text(nucleo_perfil::calendar((string) ($perfil->data['p12'] ?? '')));
-        } else if ($fila->tipo === 'diagnostico') {
+        } else {
             $diag = nucleo_diagnostico::get((int) $fila->userid, (int) $fila->courseid);
             if (!$diag || $diag->estado !== nucleo::ENVIADO || !$diag->result) {
                 return [self::ERROR, ['error' => 'sindiagnostico']];
             }
-            $c['diagnostico'] = pseudonymizer::scrub(nucleo_diagnostico::to_text($diag->result, $diag->data));
             $huella[] = (int) $diag->timesubmitted;
+            if ($fila->tipo === 'diagnostico') {
+                $c['diagnostico'] = pseudonymizer::scrub(nucleo_diagnostico::to_text($diag->result, $diag->data));
+            } else {
+                $c['unidad'] = self::unit_text($unidad, $diag->result);
+                $nivel = nucleo_diagnostico::unit_level($diag->result, $unidad);
+                if ($etapa === 3) {
+                    $caso = self::get_page((int) $fila->userid, (int) $fila->courseid, nucleo::stage_type($unidad, 2));
+                    if (!$caso || $caso->estado !== nucleo::ACEPTADO || trim((string) $caso->contenido) === '') {
+                        return [self::ERROR, ['error' => 'sincaso']];
+                    }
+                    $c['caso'] = html_to_text((string) $caso->contenido, 0, false);
+                    $huella[] = $base = sha1((string) $caso->contenido);
+                }
+            }
         }
-        $tarea = self::TIPOS[$fila->tipo][0];
-        $libreria = kb_router::select_known(kb_store::documents(kb_store::AMBITO_NUCLEO), $tarea, null)['texto'];
+        $libreria = kb_router::select_known(kb_store::documents(kb_store::AMBITO_NUCLEO), $tarea[0], null)['texto'];
         $contenido = [['role' => 'user', 'parts' => exante::request_parts(self::build_prompt($fila->tipo, $c), [], $libreria,
             ux::on('libreriaruta'))]];
         $modelo = ai\provider_factory::get_configured_model();
@@ -266,11 +422,12 @@ class nucleo_asistente {
             return [self::ERROR, ['error' => 'ilegible']];
         }
         $html = diseno::product_html($markdown);
-        $nota = nucleo_perfil::context_note($perfil->data);
-        return [self::LISTO, ['contenido' => $html, 'estado' => nucleo::BORRADOR, 'error' => null,
+        $nota = nucleo_perfil::context_note($perfil->data, $nivel !== '' ? get_string('nc_nivel_' . $nivel, 'local_chatbot') : '');
+        return [self::LISTO, ['contenido' => $html, 'estado' => nucleo::BORRADOR, 'error' => null, 'nivel' => $nivel ?: null,
             'revisar' => centro_recursos::count_review_marks($html), 'version' => (int) $fila->version + 1,
             'huella' => sha1(implode('|', $huella)), 'contexto' => json_encode(['nota' => $nota,
-                'perfilversion' => (int) $perfil->version], JSON_UNESCAPED_UNICODE),
+                'perfilversion' => (int) $perfil->version, 'base' => $base,
+                'avisos' => $etapa ? self::stage_warnings($unidad, $etapa, $html) : []], JSON_UNESCAPED_UNICODE),
             'modelo' => (string) $modelo, 'promptversion' => self::PROMPT_VERSION . '/' . nucleo_prompt::HUELLA,
             'timeaccepted' => 0]];
     }

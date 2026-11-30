@@ -114,6 +114,10 @@ entrada en `CHANGES.md` y revisión visual con Playwright. Se prueba primero en 
 
 ### Fase 2 — Pestaña 3: ruta formativa base (la más grande)
 
+✅ Etapas 1 a 3 construidas el 30-11-2026 (`M1-v1.38.0`): ver `CHANGES.md`. **Pendiente: el quiz (etapa 4)**, que espera la
+decisión D-1. Mientras no exista, ninguna unidad se completa (se completa al responder el quiz), así que en la pantalla solo se
+trabaja la unidad 1; las etapas de las unidades 2 a 4 se pueden generar y probar desde la línea de comandos.
+
 - 16 productos por persona (4 unidades × 4 etapas), generados **a pedido**, uno por vez, con confirmación entre etapas.
 - Nivel de la unidad por código: el menor entre sus dimensiones; una alerta de brecha no percibida fuerza el nivel inicial.
 - Formatos del documento 2.9 en el prompt; nota de contexto y encabezado armados por el código.
