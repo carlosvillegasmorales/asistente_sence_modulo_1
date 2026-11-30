@@ -10,6 +10,7 @@
 require_once(__DIR__ . '/_puro.php');
 require_once(__DIR__ . '/../classes/ux.php');
 require_once(__DIR__ . '/../classes/nucleo.php');
+require_once(__DIR__ . '/../classes/nucleo_perfil.php');
 require_once(__DIR__ . '/../classes/ruta_nucleo.php');
 require_once(__DIR__ . '/../classes/exante.php');
 require_once(__DIR__ . '/../classes/nucleo_setup.php');
@@ -36,8 +37,6 @@ local_chatbot_verificar((ux::DEFAULTS['nucleo'] ?? null) === 0,
     'el interruptor «nucleo» existe y viene apagado (en construcción; se enciende en cada servidor)');
 local_chatbot_verificar(array_keys(nucleo::PESTANAS) === [1, 2, 3, 4, 5, 6] && nucleo::UNIDADES === 4
     && array_keys(nucleo::ETAPAS) === [1, 2, 3, 4], 'seis pestañas, cuatro unidades y cuatro etapas por unidad');
-local_chatbot_verificar(nucleo::REQUERIDOS === ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'p12'],
-    'la ficha exige P1 a P12 y deja P13 opcional (documento 3, sección 2.2)');
 local_chatbot_verificar(nucleo::stage_type(1, 1) === 'u1e1' && nucleo::stage_type(4, 4) === 'u4e4',
     'el tipo de página de cada etapa es uXeY');
 
@@ -50,19 +49,17 @@ local_chatbot_verificar(nucleo::conditions_current(100, '', '') && nucleo::condi
 local_chatbot_verificar(nucleo::conditions_current(100, 'abc', 'abc') && !nucleo::conditions_current(100, 'abc', 'xyz'),
     'si cambian los antecedentes de transparencia, hay que volver a aceptar');
 
-// --- Ficha completa ---
-$ficha = [];
-foreach (nucleo::REQUERIDOS as $i => $k) {
-    $ficha[$k] = 'valor ' . $i;
-}
-$ficha['p7'] = ['jovenes', 'migrantes'];
+// --- Ficha completa (el detalle de cada campo esta en verificar_nucleo_fase1.php) ---
+$ficha = ['p1' => 'facilitador', 'p2' => 'otec', 'p3' => 'gastronomia', 'p3_especialidad' => 'Cocina', 'p4' => 'oficios',
+    'p5' => 'presencial', 'p6' => '11a20', 'p7' => ['jovenes', 'migrantes'], 'p8' => '4a7', 'p9' => 'breve', 'p10' => 'poco',
+    'p11_curso' => 'Manipulación de alimentos', 'p11_horas' => '20', 'p11_modalidad' => 'presencial',
+    'p11_participantes' => '18', 'p11_aprendizaje' => 'Manipular alimentos según las buenas prácticas', 'p12' => '1a2'];
 local_chatbot_verificar(nucleo::profile_complete($ficha), 'con P1 a P12 respondidos la ficha está completa (P13 vacío no importa)');
-local_chatbot_verificar(!nucleo::profile_complete(['p7' => ''] + $ficha) && !nucleo::profile_complete(array_diff_key($ficha, ['p11' => 1]))
-    && !nucleo::profile_complete(['p3' => '   '] + $ficha), 'un campo obligatorio vacío, ausente o en blanco deja la ficha incompleta');
-local_chatbot_verificar(!nucleo::profile_complete(['p7' => []] + $ficha) && !nucleo::profile_complete(['p7' => ['', ' ']] + $ficha)
-    && nucleo::profile_complete(['p11' => ['nombre' => 'Soldadura', 'horas' => '']] + $ficha)
-    && nucleo::profile_complete(['p6' => '0'] + $ficha),
-    'una lista o grupo cuenta con al menos un valor; «0» es una respuesta');
+local_chatbot_verificar(!nucleo::profile_complete(['p7' => []] + $ficha) && !nucleo::profile_complete(array_diff_key($ficha, ['p11_curso' => 1]))
+    && !nucleo::profile_complete(['p3_especialidad' => '   '] + $ficha) && !nucleo::profile_complete(['p1' => 'inventada'] + $ficha),
+    'un campo obligatorio vacío, ausente, en blanco o con una opción inexistente deja la ficha incompleta');
+local_chatbot_verificar(nucleo::answered('0') && !nucleo::answered('  ') && !nucleo::answered(['', ' ']) && nucleo::answered(['', 'x']),
+    '«0» es una respuesta; un texto en blanco o una lista vacía no');
 
 // --- Listas de cursos ---
 local_chatbot_verificar(nucleo::add_to_list('', 25) === '25' && nucleo::add_to_list('4,5', 25) === '4,5,25'

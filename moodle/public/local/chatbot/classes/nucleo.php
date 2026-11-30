@@ -24,9 +24,6 @@ class nucleo {
     /** @var string[] Las cuatro etapas de cada unidad (Arquitectura, seccion 5.2). */
     const ETAPAS = [1 => 'lectura', 2 => 'caso', 3 => 'propuesta', 4 => 'quiz'];
 
-    /** @var string[] Campos obligatorios de la ficha de perfil (documento 3, seccion 2.2: P1 a P12; P13 es opcional). */
-    const REQUERIDOS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'p12'];
-
     // Estados que se guardan en las tablas del Nucleo.
     const BORRADOR = 'borrador';
     const ACEPTADO = 'aceptado';
@@ -94,21 +91,14 @@ class nucleo {
     }
 
     /**
-     * Si la ficha de perfil tiene los campos obligatorios P1 a P12 con respuesta. Funcion pura.
+     * Si la ficha de perfil tiene los campos obligatorios P1 a P12 respondidos (documento 3, seccion 2.2), con la
+     * especialidad de P3, los cinco datos del curso de aplicacion (P11) y lo precisado en cada «Otro». Funcion pura.
      *
-     * Un campo cuenta si es texto no vacio o una lista (o un grupo de subcampos) con al menos un valor no vacio. Las reglas
-     * finas de cada campo (subcampos de P3 y P11, opciones validas) las agrega la Fase 1 sobre esta misma funcion.
-     *
-     * @param array $datos Campos de la ficha (claves p1 a p13).
+     * @param array $datos Ficha (nucleo_perfil::clean()).
      * @return bool
      */
     public static function profile_complete(array $datos): bool {
-        foreach (self::REQUERIDOS as $clave) {
-            if (!self::answered($datos[$clave] ?? null)) {
-                return false;
-            }
-        }
-        return true;
+        return nucleo_perfil::missing(nucleo_perfil::clean($datos)) === [];
     }
 
     /**

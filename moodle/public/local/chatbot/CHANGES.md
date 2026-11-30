@@ -1,5 +1,28 @@
 # Changelog
 
+## M1-v1.37.0 (2026-11-30)
+
+**Módulo 1 «Núcleo del Ecosistema», Fase 1: pestañas 1 (bienvenida y perfilamiento) y 2 (diagnóstico autoaplicado).** Con el
+interruptor `nucleo` y en los cursos de `nucleocursos`. Versión `2026113002`, sin cambios en la base (usa las tablas de la v1.36.0).
+
+- **Pestaña 1** (`nucleo.php?pestana=1`): condiciones de uso responsable de la IA, con los cuatro antecedentes de transparencia
+  y la aceptación versionada (misma regla que RU-CONS-002), y la ficha de perfil P1 a P13 textual del documento 3
+  (`classes/nucleo_perfil.php`). Con la ficha completa, el asistente publica la bienvenida (no más de 300 palabras) y la
+  plataforma agrega el calendario estimado, que calcula el código con P12 y los tiempos de referencia del prompt maestro.
+- **Pestaña 2**: el instrumento diagnóstico textual del documento 3 (`classes/nucleo_instrumento.php`, generado desde el Word por
+  `tools/libreria/generar_instrumento_nucleo.py`, que además cruza la dimensión de cada ítem con la correspondencia de la
+  sección 4.1). Un solo envío. **Los niveles los calcula el código** (`classes/nucleo_diagnostico.php`): declarado por promedio,
+  demostrado por la clave de la parte E, final el menor, las cuatro alertas y hasta tres prioridades en el orden de la
+  sección 4.5. La plataforma muestra la matriz de brechas y las fortalezas; el asistente escribe la síntesis (no más de 150
+  palabras). La persona puede comentar su contexto.
+- **Asistente** (`classes/nucleo_asistente.php`): el prompt maestro del cliente, textual y por bloques
+  (`classes/nucleo_prompt.php`, generado por `tools/libreria/generar_prompt_nucleo.py`), más las reglas de esta plataforma; la
+  librería de la tarea con `kb_router::select_known()`; datos seudonimizados. Mismo motor de los Módulos 2 y 3 (generación en
+  segundo plano con candado). En toda página: confirmar o corregir cada marca [REVISAR], pedir un ajuste (queda en
+  `local_chatbot_nucleo_ajuste`) y confirmarla.
+- **Verificador** `verificar_nucleo_fase1.php` (44 casos, con el Perfil A del documento 2.9 y el PDP de Marcela Rojas del
+  documento 5).
+
 ## M1-v1.36.1 (2026-11-30)
 
 **Módulo 1 «Núcleo del Ecosistema», Fase 0: ruta de seis pestañas, página de entrada y preparación del curso.** Interruptor

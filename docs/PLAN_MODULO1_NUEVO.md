@@ -93,6 +93,17 @@ entrada en `CHANGES.md` y revisión visual con Playwright. Se prueba primero en 
 
 ### Fase 1 — Pestañas 1 y 2: perfil, bienvenida y diagnóstico
 
+✅ Construida el 30-11-2026 (`M1-v1.37.0`): ver `CHANGES.md`. Decisiones tomadas al implementar:
+- El calendario usa el punto medio de cada tramo de P12 (menos de 1 hora: 0,75 h; 1 a 2: 1,5; 2 a 4: 3; más de 4: 4,5). Con
+  1 a 2 horas la ruta toma 9 semanas. Confirmar con el cliente si prefiere otro criterio.
+- Nivel declarado: menos de 3,0 inicial; de 3,0 a menos de 4,0 intermedio; 4,0 o más avanzado (un promedio de 3,95 es
+  intermedio).
+- La bienvenida y la síntesis del diagnóstico las escribe el asistente; el calendario y la matriz los arma el código y no se le
+  piden al modelo.
+- La pregunta final del diagnóstico es obligatoria; la parte F admite de cero a tres ámbitos.
+- Los textos de las condiciones de uso salen de la Arquitectura (§3.1 y §9); la casilla usa el texto de la Especificación TI.
+  El cliente puede querer su propio texto (el curso 10 ya trae «Trabajo con el asistente y uso responsable de la IA»).
+
 - Ficha de perfil P1–P13 (documento 3, §2) con aceptación de condiciones; P1–P12 obligatorios.
 - Bienvenida: el código calcula el calendario (diagnóstico 20 min, unidad 2 h, proyecto 4 h, PDP 1 h, con P12) y la IA
   redacta el texto. Sector o curso impreciso → escenario general con [REVISAR].

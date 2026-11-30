@@ -270,6 +270,11 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   `cli/configurar_nucleo.php --curso=ID [--encender] [--simular]` (`classes/nucleo_setup.php`). **Solo funciona con el
   interruptor `nucleo` encendido (apagado por defecto) y el curso en el ajuste `nucleocursos`**; el chat se oculta con
   `nochatcourses`. Trato de «usted» en todo texto del Núcleo (prompt maestro). Verificador `verificar_nucleo.php`.
+  Desde v1.37.0 (Fase 1, pestañas 1 y 2): `nucleo_perfil` (ficha P1–P13 y calendario), `nucleo_instrumento` (instrumento y clave,
+  **generado** por `tools/libreria/generar_instrumento_nucleo.py`), `nucleo_diagnostico` (niveles, alertas y prioridades por
+  código), `nucleo_prompt` (prompt maestro textual por bloques, **generado** por `tools/libreria/generar_prompt_nucleo.py`: no
+  editar a mano) y `nucleo_asistente` (pedidos y páginas, mismo motor de los Módulos 2 y 3). El calendario y la matriz de brechas
+  los arma el código; el modelo escribe solo la bienvenida y la síntesis. Verificador `verificar_nucleo_fase1.php`.
 - `cli/preparar_curso.php` — crea las actividades del puente en un curso.
   El campo correcto para el código de actividad en `create_module()` es
   **`cmidnumber`**, no `idnumber` (ese se ignora en silencio).
