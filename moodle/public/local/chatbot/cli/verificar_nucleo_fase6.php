@@ -305,5 +305,17 @@ local_chatbot_verificar($es['nc_av_sug_encuesta'] === 'Responder la encuesta (3 
     && $es['nc_av_sug_meta'] === 'Presentar la evidencia de avance o ajustar el plazo en la sección editable.',
     'sugerencias de los avisos, textuales (sección 4)');
 
+// --- Acceso al tablero: el boton flotante, igual que en los Modulos 2 y 3 (v1.46.4) ---
+local_chatbot_verificar(T::fab_view(true, true, false) === 'programa' && T::fab_view(true, false, true) === 'mio'
+    && T::fab_view(true, false, false) === null && T::fab_view(false, true, true) === null,
+    'botón flotante: la coordinación a la vista acumulada, quien tiene su ficha a «Mi avance», sin datos no aparece');
+$lib = (string) file_get_contents(__DIR__ . '/../lib.php');
+$pagina = (string) file_get_contents(__DIR__ . '/../nucleo.php');
+local_chatbot_verificar(strpos($lib, "ux::on('fabnucleo')") !== false && strpos($lib, 'tablero_nucleo::fab_view(') !== false
+    && strpos($lib, "get_string('nc_tablero_fab'") !== false && isset(ux::DEFAULTS['fabnucleo'], $es['ux_fabnucleo'], $en['ux_fabnucleo_desc']),
+    'el botón flotante del Núcleo usa el mismo mecanismo de los Módulos 2 y 3, con su interruptor «fabnucleo»');
+local_chatbot_verificar(strpos($pagina, "'/local/chatbot/tablero_nucleo.php'") === false && !isset($es['nc_tablero_ir']),
+    'las páginas del Núcleo ya no llevan el botón «Ver mi avance» en el pie (como los Módulos 2 y 3)');
+
 echo ($fallidos ? "FALLAS: {$fallidos} de {$total}\n" : "OK: {$total} verificaciones de la Fase 6 del Núcleo (tablero según la propuesta 9)\n");
 exit($fallidos ? 1 : 0);

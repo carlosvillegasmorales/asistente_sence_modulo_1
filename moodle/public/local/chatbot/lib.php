@@ -144,6 +144,19 @@ function local_chatbot_get_analytics_button_html(): string {
     }
     $coursepage = isset($PAGE->course->id) ? (int) $PAGE->course->id : 0;
     $pageurl = $PAGE->has_set_url() ? $PAGE->url->get_path() : '';
+    // En un curso del Nucleo (Modulo 1) el boton lleva a su tablero, igual que en los Modulos 2 y 3.
+    if ($coursepage > (int) SITEID && \local_chatbot\ux::on('fabnucleo') && \local_chatbot\ux::on('tableronucleo')
+            && \local_chatbot\nucleo::active($coursepage)) {
+        global $DB, $USER;
+        $contexto = context_course::instance($coursepage);
+        $vista = \local_chatbot\tablero_nucleo::fab_view(true, has_capability('local/chatbot:viewanalytics', $contexto),
+            $DB->record_exists('local_chatbot_nucleo_perfil', ['userid' => $USER->id, 'courseid' => $coursepage]));
+        if ($vista === null || strpos($pageurl, '/local/chatbot/tablero_nucleo.php') !== false) {
+            return '';
+        }
+        $url = (new moodle_url('/local/chatbot/tablero_nucleo.php', ['courseid' => $coursepage, 'vista' => $vista]))->out();
+        return local_chatbot_analytics_fab($url, s(get_string('nc_tablero_fab', 'local_chatbot')));
+    }
     // En un curso del Modulo 2 el boton lleva a su tablero (programa o «Mi avance»), aunque el asistente este oculto ahi.
     if ($coursepage > (int) SITEID && \local_chatbot\ux::on('fabm2') && \local_chatbot\ux::on('tablerom2')) {
         global $DB, $USER;

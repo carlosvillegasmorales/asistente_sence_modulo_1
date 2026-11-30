@@ -560,6 +560,23 @@ class tablero_nucleo {
     }
 
     /**
+     * Vista a la que lleva el boton flotante del tablero en un curso del Nucleo, como en los Modulos 2 y 3
+     * (tablero_m2::fab_view(), tablero_m3::fab_view()): la coordinacion a la acumulada, quien tiene su ficha a «Mi avance» y,
+     * sin datos, ninguna (el boton no aparece). Funcion pura.
+     *
+     * @param bool $cursonucleo Si el curso es del Nucleo activo.
+     * @param bool $analitica Capacidad local/chatbot:viewanalytics.
+     * @param bool $conficha Si la persona tiene su ficha en el curso.
+     * @return string|null mio, programa o null.
+     */
+    public static function fab_view(bool $cursonucleo, bool $analitica, bool $conficha): ?string {
+        if (!$cursonucleo) {
+            return null;
+        }
+        return $analitica ? 'programa' : ($conficha ? 'mio' : null);
+    }
+
+    /**
      * Si los datos se pueden mostrar: sin filtros, siempre; con un filtro, desde cinco personas (seccion 2).
      *
      * @param int $personas

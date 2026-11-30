@@ -2763,6 +2763,9 @@ $string['nc_tablero_items_titulo'] = 'Errores recurrentes por ítem (primer inte
 $string['nc_tablero_items_nota'] = 'Personas que eligieron una alternativa incorrecta ÷ personas que respondieron, por posición del ítem: cada posición conserva su criterio y su tipo.';
 $string['nc_tablero_item'] = 'Ítem';
 $string['nc_tablero_unidad_col'] = 'Unidad';
+$string['nc_tablero_fab'] = 'Tablero del Módulo 1';
+$string['ux_fabnucleo'] = 'Módulo 1 · Núcleo: botón flotante al tablero';
+$string['ux_fabnucleo_desc'] = 'En un curso del Núcleo, el botón flotante de indicadores lleva a su tablero, como en los Módulos 2 y 3: la coordinación a la vista acumulada y quien tiene su ficha a «Mi avance». Apagado: no aparece.';
 // Nucleo: hitos que abren las pestanas del curso (Especificacion TI, seccion 2; v1.46.0). Moodle los nombra en la restriccion.
 $string['nc_paso_perfil'] = 'Ficha de perfil completa y condiciones de uso aceptadas';
 $string['nc_paso_diagnostico'] = 'Diagnóstico autoaplicado enviado';
@@ -2999,7 +3002,6 @@ $string['ux_avisosnucleo'] = 'Módulo 1 · Núcleo: avisos de pendientes por not
 $string['messageprovider:avisonucleo'] = 'Avisos de pendientes del Módulo 1 «Núcleo del Ecosistema»';
 $string['task_send_nucleo_notices'] = 'Módulo 1 «Núcleo del Ecosistema»: resultados de los Módulos 2 y 3 en el PDP y avisos de pendientes';
 $string['nc_tablero'] = 'Tablero del Módulo 1';
-$string['nc_tablero_ir'] = 'Ver mi avance';
 $string['nc_tablero_volver'] = 'Volver al Núcleo';
 $string['nc_tablero_mio'] = 'Mi avance';
 $string['nc_tablero_programa'] = 'Programa';

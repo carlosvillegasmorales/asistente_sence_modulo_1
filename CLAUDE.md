@@ -287,7 +287,7 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   incorrectos). GIFT opcional armado por el código (`gift()`, `nucleo.php?action=gift`). El tablero calcula «errores recurrentes
   por ítem» **por posición** (la letra no se puede comparar entre quizzes distintos). Verificador `verificar_nucleo_quiz.php`.
   Desde v1.45.0, **a la par de los Módulos 2 y 3** (lo piden los documentos): `tablero_nucleo.php` usa el mismo panel de
-  `tablero_m3.php` (clases `m1-dash`/`m2d-*`, tarjetas, barras, «Descargar PDF» con `pdfm2` y `js/pdf_tablero.js`); las secciones
+  `tablero_m3.php` (clases `m1-dash`/`m2d-*`, tarjetas, barras, «Descargar PDF» con `pdfm2` y `js/pdf_tablero.js`; desde v1.46.4 se entra con el botón flotante, interruptor `fabnucleo`, como `fabm2`/`fabm3`); las secciones
   editables y el producto de las páginas usan el editor de Moodle (`nucleo_asistente::editable()`, `edit()`, `plain_text()`;
   `&editarpag=ID`, porque `&editar` ya abre la ficha de la pestaña 1). Una sección editable se guarda en HTML: para saber si está
   vacía o mandarla al asistente usar `plain_text()` / `response_for_prompt()`, nunca `trim()`. Verificador

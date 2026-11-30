@@ -1,5 +1,12 @@
 # Changelog
 
+## M1-v1.46.4 (2026-11-30)
+
+**Núcleo: al tablero se entra igual que en los Módulos 2 y 3.** Botón flotante «Tablero del Módulo 1» en el curso y en las
+páginas del Núcleo, con el mismo diseño y la misma lógica que `fabm2` y `fabm3` (`tablero_nucleo::fab_view()`): la coordinación
+va a la vista acumulada y quien tiene su ficha a «Mi avance»; sin datos no aparece. Interruptor nuevo `fabnucleo`. Se quita el
+botón «Ver mi avance» del pie de las páginas, que no existe en los otros módulos. Versión `2026113020`, sin cambios en la base.
+
 ## M1-v1.46.3 (2026-11-30)
 
 **Núcleo: el pie de las páginas, parejo.** El enlace al tablero se veía como un botón gris chico al lado de «Regresar al curso».

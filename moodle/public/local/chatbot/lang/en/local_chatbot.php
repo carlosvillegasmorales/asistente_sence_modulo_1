@@ -2761,6 +2761,9 @@ $string['nc_tablero_items_titulo'] = 'Recurring errors by item (first attempt)';
 $string['nc_tablero_items_nota'] = 'People who chose an incorrect option ÷ people who answered, by item position: each position keeps its criterion and type.';
 $string['nc_tablero_item'] = 'Item';
 $string['nc_tablero_unidad_col'] = 'Unit';
+$string['nc_tablero_fab'] = 'Module 1 dashboard';
+$string['ux_fabnucleo'] = 'Module 1 · Núcleo: floating button to the dashboard';
+$string['ux_fabnucleo_desc'] = 'In a Núcleo course, the floating indicators button leads to its dashboard, as in Modules 2 and 3: coordination to the aggregated view and people with a profile to «My progress». Off: it does not appear.';
 // Core: milestones that open the course tabs (IT Specification, section 2; v1.46.0). Moodle names them in the restriction.
 $string['nc_paso_perfil'] = 'Profile form completed and terms of use accepted';
 $string['nc_paso_diagnostico'] = 'Self-assessment diagnostic submitted';
@@ -2997,7 +3000,6 @@ $string['ux_avisosnucleo'] = 'Module 1 · Núcleo: pending notices through notif
 $string['messageprovider:avisonucleo'] = 'Pending notices from Module 1 «Núcleo del Ecosistema»';
 $string['task_send_nucleo_notices'] = 'Module 1 «Núcleo del Ecosistema»: Modules 2 and 3 results in the PDP and pending notices';
 $string['nc_tablero'] = 'Module 1 dashboard';
-$string['nc_tablero_ir'] = 'See my progress';
 $string['nc_tablero_volver'] = 'Back to the Núcleo';
 $string['nc_tablero_mio'] = 'My progress';
 $string['nc_tablero_programa'] = 'Programme';

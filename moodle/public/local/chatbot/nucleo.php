@@ -1304,13 +1304,10 @@ if ($modelo['pasos'][$pestana]['locked']) {
     echo $OUTPUT->notification(get_string('nc_construccion', 'local_chatbot'), 'info');
 }
 
-// Pie: «Regresar al curso» y el tablero, alineados y del mismo tamano (el tablero, en la version secundaria del boton).
+// Pie: «Regresar al curso». Al tablero se entra con el boton flotante, como en los Modulos 2 y 3 (interruptor fabnucleo).
 echo '<div class="chatbot-pie-botones"><a class="chatbot-backbtn" href="' . $volver . '">'
     . '<span class="chatbot-backbtn-arrow" aria-hidden="true">←</span>' . get_string('back_to_course_clear', 'local_chatbot')
-    . '</a>' . (\local_chatbot\ux::on('tableronucleo') ? '<a class="chatbot-backbtn chatbot-backbtn-sec" href="'
-    . (new moodle_url('/local/chatbot/tablero_nucleo.php', ['courseid' => $courseid]))->out() . '">'
-    . '<span class="chatbot-backbtn-arrow" aria-hidden="true">📊</span>' . get_string('nc_tablero_ir', 'local_chatbot') . '</a>' : '')
-    . '</div>';
+    . '</a></div>';
 ?>
 <script>
 (function() {
