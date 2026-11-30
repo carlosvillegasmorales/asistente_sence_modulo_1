@@ -102,6 +102,9 @@ $guion = (string) file_get_contents(__DIR__ . '/configurar_nucleo.php');
 local_chatbot_verificar(strpos($guion, "'visibleoncoursepage' => 0") !== false && strpos($guion, 'COMPLETION_TRACKING_MANUAL') !== false
     && strpos($guion, 'COMPLETION_AGGREGATION_ALL') !== false && strpos($guion, "'sin-condiciones'") !== false,
     'el guion crea las actividades ocultas con finalización manual, la finalización del curso y permite retroceder');
+// Prueba en el VPS propio del 30-11: update_config() recibe sus datos por referencia y una expresion es un error fatal.
+local_chatbot_verificar(strpos($guion, '->update_config((object)') === false && strpos($guion, '->update_config($datoscriterio)') !== false,
+    'los datos de la finalización del curso van en una variable (update_config los recibe por referencia)');
 
 // --- Cadenas ---
 $string = [];

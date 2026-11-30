@@ -259,8 +259,9 @@ if ($options['sin-condiciones'] || count($cmids) === count(nucleo_bridge::HITOS)
             $DB->delete_records('course_completion_criteria', ['course' => $cursoid,
                 'criteriatype' => COMPLETION_CRITERIA_TYPE_ACTIVITY]);
             if ($deseados) {
-                (new completion_criteria_activity())->update_config((object) ['id' => $cursoid,
-                    'criteria_activity' => array_fill_keys($deseados, 1)]);
+                // update_config() recibe los datos por referencia: tiene que ser una variable (una expresion es un error fatal).
+                $datoscriterio = (object) ['id' => $cursoid, 'criteria_activity' => array_fill_keys($deseados, 1)];
+                (new completion_criteria_activity())->update_config($datoscriterio);
                 $agregacion = new completion_aggregation(['course' => $cursoid, 'criteriatype' => null]);
                 $agregacion->setMethod(COMPLETION_AGGREGATION_ALL);
                 $agregacion->save();
