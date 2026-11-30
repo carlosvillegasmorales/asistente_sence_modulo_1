@@ -1067,5 +1067,20 @@ function xmldb_local_chatbot_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026112700, 'local', 'chatbot');
     }
 
+    if ($oldversion < 2026113000) {
+        // Modulo 1 «Nucleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras» (docs/PLAN_MODULO1_NUEVO.md):
+        // diez tablas propias (perfil, diagnostico, paginas del asistente, intentos del quiz, proyecto, PDP, metas, versiones
+        // del PDP, ajustes y resultados de los Modulos 2 y 3). Las del Modulo 1 anterior no se tocan. Las definiciones estan en
+        // db/upgradelib.php y verificar_esquema_nucleo.php comprueba que coincidan con install.xml.
+        require_once(__DIR__ . '/upgradelib.php');
+        foreach (local_chatbot_nucleo_tablas() as $table) {
+            if (!$dbman->table_exists($table)) {
+                $dbman->create_table($table);
+            }
+        }
+
+        upgrade_plugin_savepoint(true, 2026113000, 'local', 'chatbot');
+    }
+
     return true;
 }

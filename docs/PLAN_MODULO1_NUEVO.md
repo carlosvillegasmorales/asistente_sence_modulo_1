@@ -73,7 +73,12 @@ entrada en `CHANGES.md` y revisión visual con Playwright. Se prueba primero en 
     tarea mal escrita, `select()` entrega la librería completa (clave incluida) y `select_known()` no entrega nada.
   - Verificador `cli/verificar_libreria_nucleo.php` (74 casos). Se carga con
     `cli/cargar_libreria.php --dir=… --ambito=nucleo` (no hace falta migrar la base: el campo `ambito` ya existe).
-- Tablas `local_chatbot_m1_*` (perfil, diagnóstico, etapas, quiz, proyecto, PDP, propuestas) y `upgrade.php`.
+- ✅ **Tablas** (hecho el 30-11-2026, `M1-v1.36.0`, versión `2026113000`): diez tablas `local_chatbot_nucleo_*` —perfil,
+  diag, pagina (toda página del asistente, con el patrón de los Módulos 2 y 3), intento (quiz), proyecto, pdp, meta, pdp_ver,
+  ajuste y resultado—. Se definen una sola vez en `db/upgradelib.php`; `upgrade.php` las crea y `install.xml` trae las mismas
+  (`verificar_esquema_nucleo.php` lo comprueba campo por campo). El diseño sirve para la opción A del quiz (ítems en
+  `pagina.estructurado`, intentos en `intento`) y también para la B (los intentos llegarían desde el cuestionario de Moodle).
+  **No probadas aún contra una base real**: no hay Moodle local; la prueba es correr `upgrade.php` en el VPS propio.
 - `classes/ruta_m1.php` (barra de 6 pestañas) y `cli/configurar_modulo1v2.php --curso=ID [--simular]`: botones al final de
   cada pestaña del curso 10, idempotente. Revisar las restricciones de acceso heredadas del curso 6, que pueden apuntar a
   actividades que ya no existen.

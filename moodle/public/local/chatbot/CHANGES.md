@@ -1,5 +1,24 @@
 # Changelog
 
+## M1-v1.36.0 (2026-11-30)
+
+**Módulo 1 «Núcleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras», Fase 0: librería y tablas** (plan:
+`docs/PLAN_MODULO1_NUEVO.md`; documentos de Interfases en `Documentos Cliente/Especificaciones Modulo 1/` y
+`Documentos Cliente/Conocimiento/`). Versión `2026113000`. **Sin cambios visibles**: todavía no hay páginas ni asistente del
+Núcleo; el Módulo 1 anterior, el 2 y el 3 siguen igual.
+
+- **Librería del Núcleo.** `tools/libreria/generar_libreria_nucleo.py` convierte los Word del cliente en
+  `deploy/libreria_nucleo/` (17 documentos), repartida en las 25 tareas de `kb_router::TAREAS_NUCLEO`. Va en el ámbito propio
+  `nucleo` de la base de conocimiento (el `m1` sigue siendo del Tutor anterior). La clave de la parte E y la correspondencia de
+  ítems del diagnóstico no llegan a ninguna tarea: los niveles los calcula el código. `kb_router::select_known()` no entrega
+  nada ante una tarea desconocida. Se carga con `cli/cargar_libreria.php --dir=… --ambito=nucleo`.
+- **Diez tablas nuevas** `local_chatbot_nucleo_*`: perfil, diagnóstico, páginas del asistente, intentos del quiz, entregas del
+  proyecto, PDP, metas, versiones del PDP, solicitudes de ajuste y resultados de los Módulos 2 y 3 ya revisados. Las define
+  `db/upgradelib.php` (`local_chatbot_nucleo_tablas()`); `upgrade.php` las crea si no existen y `install.xml` trae las mismas.
+  Las tablas del Módulo 1 anterior no se tocan.
+- **Verificadores nuevos:** `verificar_libreria_nucleo.php` (74 casos) y `verificar_esquema_nucleo.php` (18: `install.xml`
+  válido contra el XSD de Moodle, tablas idénticas en `install.xml` y en la migración, sin palabras reservadas).
+
 ## M1-v1.35.0 (2026-11-27)
 
 **Módulo 3, Fase 4, salida de la Etapa 15: Documento operativo de reflexión sobre la práctica de facilitación** (propuesta de

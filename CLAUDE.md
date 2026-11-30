@@ -261,6 +261,10 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   anterior) y repartida en las 25 tareas de `kb_router::TAREAS_NUCLEO`. La clave de la parte E y la correspondencia de ítems del
   diagnóstico van con `{ruta: ninguna}`: los calcula el código. Pedir la librería con **`kb_router::select_known()`**, que ante
   una tarea desconocida no entrega nada (`select()` entregaría todo). Verificador `verificar_libreria_nucleo.php`.
+  Sus diez tablas `local_chatbot_nucleo_*` (v1.36.0) se definen **una sola vez** en `db/upgradelib.php`
+  (`local_chatbot_nucleo_tablas()`): `upgrade.php` las crea e `install.xml` trae las mismas. Si se cambia una tabla, el cambio va
+  en los dos (y en su propio paso de `upgrade.php`); `verificar_esquema_nucleo.php` compara ambos campo por campo con las clases
+  XMLDB de Moodle, sin base de datos.
 - `cli/preparar_curso.php` — crea las actividades del puente en un curso.
   El campo correcto para el código de actividad en `create_module()` es
   **`cmidnumber`**, no `idnumber` (ese se ignora en silencio).

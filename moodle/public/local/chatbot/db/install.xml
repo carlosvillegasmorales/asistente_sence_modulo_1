@@ -867,5 +867,240 @@
         <INDEX NAME="userid_courseid" UNIQUE="false" FIELDS="userid, courseid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_perfil" COMMENT="Modulo 1 Nucleo, pestana 1: ficha de perfil (P1 a P13) y aceptacion de las condiciones de uso de la IA; una por persona y curso">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="datos" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Campos P1 a P13 de la ficha, en JSON"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Version de la ficha: sube con cada cambio; cada producto registra con cual se genero"/>
+        <FIELD NAME="condiciones" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Huella de los antecedentes de transparencia aceptados (profile::disclosure_version); vacia si no acepto"/>
+        <FIELD NAME="timeconditions" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_courseid" UNIQUE="true" FIELDS="userid, courseid"/>
+        <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_diag" COMMENT="Modulo 1 Nucleo, pestana 2: respuestas al instrumento diagnostico y niveles calculados por el codigo; uno por persona y curso">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="respuestas" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Partes A a F y pregunta final, en JSON"/>
+        <FIELD NAME="resultado" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Por dimension D1 a D8: nivel declarado, demostrado y final, alerta y prioridad, en JSON (lo calcula el codigo)"/>
+        <FIELD NAME="perfilversion" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="instrumento" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Version del instrumento con que se respondio"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="borrador" SEQUENCE="false" COMMENT="borrador o enviado"/>
+        <FIELD NAME="timesubmitted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_courseid" UNIQUE="true" FIELDS="userid, courseid"/>
+        <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_pagina" COMMENT="Modulo 1 Nucleo: cada pagina que genera el asistente (bienvenida, resultados, etapas de la ruta base, problema, realimentacion, PDP, apoyos y propuestas); una por persona, curso, tipo y referencia">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="tipo" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="bienvenida, diagnostico, u1e1 a u4e4, problema, realimentacion, pdp, microcapsula, casobreve, desafio o articulacion"/>
+        <FIELD NAME="ref" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Registro al que pertenece (entrega del proyecto, meta o resultado de los Modulos 2 y 3); 0 si el tipo es unico"/>
+        <FIELD NAME="contenido" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Producto en HTML, editable por la persona"/>
+        <FIELD NAME="estructurado" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Datos estructurados del producto, en JSON (los items del quiz)"/>
+        <FIELD NAME="respuesta" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Seccion editable de la persona: Mi analisis, Mi respuesta o la entrega del desafio"/>
+        <FIELD NAME="realimentacion" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Realimentacion del asistente sobre la respuesta (desafio)"/>
+        <FIELD NAME="contexto" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Nota de contexto usada (sector, modalidad, curso de aplicacion, nivel y version de la ficha), en JSON"/>
+        <FIELD NAME="nivel" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="inicial, intermedio o avanzado (ruta base)"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="borrador" SEQUENCE="false" COMMENT="borrador o aceptado"/>
+        <FIELD NAME="generacion" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="pendiente, procesando, listo o error"/>
+        <FIELD NAME="error" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="ajustes" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Solicitud de ajuste de la ultima generacion"/>
+        <FIELD NAME="rondas" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Ajustes pedidos (indicador de calidad del agente)"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Generaciones del producto"/>
+        <FIELD NAME="huella" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Huella de las entradas con que se genero"/>
+        <FIELD NAME="modelo" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="promptversion" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="revisar" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Marcas [REVISAR] pendientes"/>
+        <FIELD NAME="revisar_ok" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Marcas [REVISAR] confirmadas por la persona"/>
+        <FIELD NAME="revisar_mod" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Marcas [REVISAR] corregidas por la persona"/>
+        <FIELD NAME="timeaccepted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_courseid_tipo_ref" UNIQUE="true" FIELDS="userid, courseid, tipo, ref"/>
+        <INDEX NAME="courseid_tipo" UNIQUE="false" FIELDS="courseid, tipo"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_intento" COMMENT="Modulo 1 Nucleo, pestana 3: intentos del quiz formativo de cada unidad; el primero alimenta el PDP y el tablero">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="paginaid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Pagina del quiz (tipo u1e4 a u4e4)"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="unidad" TYPE="int" LENGTH="2" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="numero" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = primer intento"/>
+        <FIELD NAME="respuestas" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Alternativa elegida por item, en JSON"/>
+        <FIELD NAME="correctas" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="porcriterio" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Por criterio: items, incorrectos y brecha (la mitad o mas incorrectos), en JSON"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="paginaid_numero" UNIQUE="true" FIELDS="paginaid, numero"/>
+        <INDEX NAME="userid_courseid" UNIQUE="false" FIELDS="userid, courseid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_proyecto" COMMENT="Modulo 1 Nucleo, pestana 4: entregas del proyecto integrador (primera y revisadas) y su evaluacion con la rubrica; el archivo complementario va en la File API, area nucleo_proyecto">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 primera entrega; 2 en adelante, versiones revisadas"/>
+        <FIELD NAME="datos" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Componentes A a G del formulario, con la autoevaluacion, en JSON"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="borrador" SEQUENCE="false" COMMENT="borrador, enviado o evaluado"/>
+        <FIELD NAME="evaluacion" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Nivel y justificacion por criterio de la rubrica, en JSON"/>
+        <FIELD NAME="total" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Suma de los siete criterios (7 a 28), calculada por el codigo"/>
+        <FIELD NAME="banda" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false" COMMENT="Nivel de integracion"/>
+        <FIELD NAME="perfilversion" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timesubmitted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_courseid_version" UNIQUE="true" FIELDS="userid, courseid, version"/>
+        <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_pdp" COMMENT="Modulo 1 Nucleo, pestana 5: plan de desarrollo profesional vigente; uno por persona y curso">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="preferencia" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false" COMMENT="Tipo de apoyo preferido"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="propuesta" SEQUENCE="false" COMMENT="propuesta o validado (validarlo cierra el modulo)"/>
+        <FIELD NAME="sintesis" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Sintesis de evidencia por dimension y fuente, en JSON (la calcula el codigo)"/>
+        <FIELD NAME="huella" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timevalidated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_courseid" UNIQUE="true" FIELDS="userid, courseid"/>
+        <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_meta" COMMENT="Modulo 1 Nucleo, pestana 5: metas del PDP (hasta tres) y brechas en espera">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="pdpid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="orden" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="dimension" TYPE="char" LENGTH="4" NOTNULL="true" SEQUENCE="false" COMMENT="D1 a D8"/>
+        <FIELD NAME="fuentes" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Evidencia de origen (fuente y resultado), en JSON"/>
+        <FIELD NAME="prioridad" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="alta, media o profundizacion"/>
+        <FIELD NAME="meta" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Meta (editable)"/>
+        <FIELD NAME="evidencia" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Evidencia de avance (editable)"/>
+        <FIELD NAME="plazo" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="Plazo (editable)"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pendiente" SEQUENCE="false" COMMENT="pendiente, en_curso, evidencia, completada, espera o descartada"/>
+        <FIELD NAME="apoyo" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="microcapsula, casobreve o desafio"/>
+        <FIELD NAME="origen" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pdp" SEQUENCE="false" COMMENT="pdp o articulacion"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="pdpid" UNIQUE="false" FIELDS="pdpid"/>
+        <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_pdp_ver" COMMENT="Modulo 1 Nucleo, pestana 5: registro de versiones del PDP (que cambio, por que y con que evidencia)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="pdpid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="cambio" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="motivo" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="evidencia" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="origen" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="persona, asistente, desafio o articulacion"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="pdpid_version" UNIQUE="true" FIELDS="pdpid, version"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_ajuste" COMMENT="Modulo 1 Nucleo: solicitudes del formulario de ajustes (elemento, motivo y resultado)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="paginaid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="metaid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="elemento" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Producto, seccion, meta o apoyo que se pide cambiar"/>
+        <FIELD NAME="motivo" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pendiente" SEQUENCE="false" COMMENT="pendiente, aplicado o rechazado"/>
+        <FIELD NAME="respuesta" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Regla que impide el ajuste, si se rechaza"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_courseid" UNIQUE="false" FIELDS="userid, courseid"/>
+        <INDEX NAME="paginaid" UNIQUE="false" FIELDS="paginaid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_resultado" COMMENT="Modulo 1 Nucleo, pestana 6: resultados de los Modulos 2 y 3 ya revisados para el PDP; evita proponer dos veces lo mismo">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="fuente" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="m2_etapa0, m2_etapa8, m3_fase12 o m3_fase4"/>
+        <FIELD NAME="refid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Registro de origen en el Modulo 2 o 3"/>
+        <FIELD NAME="huella" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="Huella del resultado"/>
+        <FIELD NAME="dimension" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Dimensiones asociadas"/>
+        <FIELD NAME="efecto" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="nueva_meta, espera, prioridad, completar o sin_efecto"/>
+        <FIELD NAME="paginaid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Pagina de la propuesta, si hubo"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pendiente" SEQUENCE="false" COMMENT="pendiente, aceptada, editada, descartada o sin_efecto"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_courseid_fuente_ref" UNIQUE="true" FIELDS="userid, courseid, fuente, refid, huella"/>
+        <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>
