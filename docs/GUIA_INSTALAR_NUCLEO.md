@@ -1,14 +1,14 @@
 # Guía: instalar el Módulo 1 «Núcleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras»
 
 El Núcleo viaja en el mismo plugin que los Módulos 2 y 3 (`moodle/public/local/chatbot/`, desde `M1-v1.36.0`; completo hasta la
-Fase 6 desde `M1-v1.42.0`). Reemplaza al Módulo 1 anterior **por curso**: el motor viejo (chat de tres modos, actividades
+Fase 6 desde `M1-v1.42.0`; el tablero según la propuesta del cliente desde `M1-v1.43.0`). Reemplaza al Módulo 1 anterior **por curso**: el motor viejo (chat de tres modos, actividades
 `M1-PASO-*`) sigue funcionando en sus cursos mientras haya personas en ellos. Lo que **no** viaja, a propósito: la clave del
 proveedor de IA, las claves de los servidores, las personas y su avance.
 
 | Pieza | Qué es | Dónde está |
 |---|---|---|
-| 1. El plugin | Página de las seis pestañas, tablero, clases, idiomas y migración (11 tablas `local_chatbot_nucleo_*`) | `moodle/public/local/chatbot/` |
-| 2. La librería | Arquitectura, matriz, documentos de referencia de las cuatro unidades, formatos, ficha e instrumento, proyecto, PDP y articulación (17 documentos, enrutados por tarea) | `deploy/libreria_nucleo/` (no viaja con el plugin: se sube aparte) |
+| 1. El plugin | Página de las seis pestañas, tablero, clases, idiomas y migración (12 tablas `local_chatbot_nucleo_*`) | `moodle/public/local/chatbot/` |
+| 2. La librería | Arquitectura, matriz, documentos de referencia de las cuatro unidades, formatos, ficha e instrumento, proyecto, PDP y articulación, y el perfil ChileValora del facilitador (18 documentos, enrutados por tarea) | `deploy/libreria_nucleo/` (no viaja con el plugin: se sube aparte) |
 | 3. El curso | El curso del cliente con sus seis secciones (curso 10 en el VPS del cliente; copia en el curso 25 del VPS propio) | Ya existe en el servidor |
 | 4. La configuración | Lista de cursos del Núcleo, chat oculto, botones al final de cada sección, interruptor y cursos de los Módulos 2 y 3 | `cli/configurar_nucleo.php` |
 
@@ -53,11 +53,15 @@ proveedor de IA, las claves de los servidores, las personas y su avance.
 | 3. Ruta base | Unidades, aprendizaje esperado y criterios fijos, nivel de cada unidad, apertura de etapas, avisos de formato | Lectura, caso y propuesta de solución (el quiz espera la decisión D-1) |
 | 4. Proyecto integrador | Problema contextualizado, formulario A–G, regla 2, puntaje, nivel de integración, contraste y brechas | Nivel y realimentación de cada criterio |
 | 5. PDP y apoyos | Evidencia por dimensión, prioridades, metas, espera, apoyo de cada meta, plazo y validación | Metas, microcápsulas, casos breves, desafíos y su realimentación |
-| 6. Articulación | Resultados de los Módulos 2 y 3, dimensiones y reglas de actualización; encuesta de utilidad | Propuesta de actualización y próximo paso en la suite |
+| 6. Articulación | Resultados de los Módulos 2 y 3, dimensiones y reglas de actualización | Propuesta de actualización y próximo paso en la suite |
 
-El **tablero** (`tablero_nucleo.php?courseid=ID`, enlace «Ver mi avance» al pie de cada pestaña) tiene tres vistas: «Mi avance»
-(la persona), «Programa» (capacidad `viewanalytics`, sin nombres) y «Calidad del agente» (capacidad `managekb`). Los **avisos
-de pendientes** salen por la tarea `send_nucleo_notices` (cada hora, proveedor `avisonucleo`).
+El **tablero** sigue la «Propuesta de dashboard del Módulo 1» del cliente (`tablero_nucleo.php?courseid=ID`, enlace «Ver mi
+avance» al pie de cada pestaña): vista individual (la persona, con sus avisos), vista acumulada (capacidad `viewanalytics`, sin
+nombres, con filtros de organismo ejecutor —el campo institución del perfil de Moodle—, cohorte —grupos del curso—, sector,
+modalidad y período; con un filtro que deja menos de cinco personas no se muestra nada) y calidad del agente (capacidad
+`managekb`, con las siete alertas y la **revisión experta** de una muestra de proyectos, a ciegas). La **encuesta breve** de
+ocho preguntas aparece al validar el PDP (pestaña 5). Los **diez avisos** salen por la tarea `send_nucleo_notices` (cada hora,
+proveedor `avisonucleo`).
 
 ## Interruptores y ajustes (Administración → Plugins → Plugins locales → Asistente IA)
 
@@ -69,7 +73,7 @@ de pendientes** salen por la tarea `send_nucleo_notices` (cada hora, proveedor `
 | `nucleocursos` | Cursos donde funciona el Núcleo | Lo pone el guion |
 | `nochatcourses` | Oculta el chat flotante en el curso (el Núcleo trabaja en páginas) | Lo pone el guion |
 | `nucleom2curso`, `nucleom3curso` | Cursos a los que enlaza la pestaña 6 | 0 (sin enlace) |
-| `nucleoplazodetenido`, `nucleoplazopdp` | Días de los avisos «Proceso detenido» y «PDP sin validar» | 7 |
+| `nucleoplazoficha`, `nucleoplazodiagnostico`, `nucleoplazounidad`, `nucleoplazoproyecto`, `nucleoplazopdp`, `nucleoplazopropuesta` | Plazos «X» de los avisos de la propuesta de dashboard (los define el cliente) | 7 |
 
 ## Lista de prueba con una cuenta de estudiante
 
@@ -81,6 +85,8 @@ Quien ignora restricciones (administración, profesorado con edición) ve el cur
 4. Pestañas 4 a 6: se abren en orden (quiz de las cuatro unidades → proyecto realimentado → PDP validado). Mientras no exista
    el quiz (decisión D-1), se prueban con la cuenta de prueba `nucleo.prueba.pdp` del VPS propio (sin acceso web) por CLI.
 5. Pedir un ajuste en una página, confirmar y corregir una marca REVISAR, y comprobar que el tablero lo cuenta.
+6. Responder la pregunta de una microcápsula (la respuesta y la realimentación se ven al responder) y la encuesta al validar
+   el PDP; con una cuenta de gestión, revisar un proyecto de la muestra en «Calidad del agente».
 
 ## Limitaciones conocidas
 

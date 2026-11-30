@@ -1095,5 +1095,43 @@ function xmldb_local_chatbot_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113010, 'local', 'chatbot');
     }
 
+    if ($oldversion < 2026113012) {
+        // Modulo 1 «Nucleo»: tablero segun la propuesta de dashboard del cliente (documento 9). La encuesta pasa de una pregunta
+        // a las ocho de la seccion 6 (la tabla de la v1.42.0 solo existia en el VPS propio) y se crea la tabla de revision
+        // experta de los proyectos (calibracion). El plazo «Proceso detenido» se reemplaza por los plazos de cada aviso.
+        require_once(__DIR__ . '/upgradelib.php');
+        $t = new xmldb_table('local_chatbot_nucleo_encuesta');
+        if ($dbman->table_exists($t)) {
+            $previo = 'courseid';
+            foreach (range(1, 6) as $n) {
+                $f = new xmldb_field('p' . $n, XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', $previo);
+                if (!$dbman->field_exists($t, $f)) {
+                    $dbman->add_field($t, $f);
+                }
+                $previo = 'p' . $n;
+            }
+            $f = new xmldb_field('errores', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'p6');
+            if (!$dbman->field_exists($t, $f)) {
+                $dbman->add_field($t, $f);
+            }
+            $f = new xmldb_field('tipos', XMLDB_TYPE_CHAR, '100', null, null, null, null, 'errores');
+            if (!$dbman->field_exists($t, $f)) {
+                $dbman->add_field($t, $f);
+            }
+            $f = new xmldb_field('utilidad');
+            if ($dbman->field_exists($t, $f)) {
+                $dbman->drop_field($t, $f);
+            }
+        }
+        foreach (local_chatbot_nucleo_tablas() as $table) {
+            if (!$dbman->table_exists($table)) {
+                $dbman->create_table($table);
+            }
+        }
+        unset_config('nucleoplazodetenido', 'local_chatbot');
+
+        upgrade_plugin_savepoint(true, 2026113012, 'local', 'chatbot');
+    }
+
     return true;
 }

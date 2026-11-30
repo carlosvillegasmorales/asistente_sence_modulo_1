@@ -48,7 +48,7 @@ local_chatbot_verificar(kb_store::AMBITO_NUCLEO === 'nucleo' && in_array('nucleo
     'la librería del Núcleo vive en su propio ámbito, separado del m1 del Tutor');
 local_chatbot_verificar(strlen(kb_store::AMBITO_NUCLEO) <= 20, 'el nombre del ámbito cabe en el campo «ambito» (20 caracteres)');
 
-// --- Los diecisiete archivos de deploy/libreria_nucleo (si la carpeta esta en este arbol) ---
+// --- Los dieciocho archivos de deploy/libreria_nucleo (si la carpeta esta en este arbol) ---
 $dirlib = __DIR__ . '/../../../../../deploy/libreria_nucleo';
 $archivos = is_dir($dirlib) ? (glob($dirlib . '/*.md') ?: []) : [];
 sort($archivos);
@@ -73,8 +73,9 @@ if (!$archivos) {
         '4.3. Proyecto Integrador - Rúbrica y Pauta de Aplicación - Módulo 1 - Interfases',
         '4.4. Proyecto Integrador - Ejemplo y Realimentación - Módulo 1 - Interfases',
         '5. PDP, Apoyos Adaptativos y Articulación - Módulo 1 - Interfases',
+        '17. Perfil Facilitador(a) Aprendizajes - ChileValora',
     ];
-    local_chatbot_verificar(count($archivos) === 17, 'deploy/libreria_nucleo contiene los 17 documentos Markdown');
+    local_chatbot_verificar(count($archivos) === 18, 'deploy/libreria_nucleo contiene los 18 documentos Markdown (el 17 es el perfil ChileValora)');
 
     $docs = [];
     $leidos = [];
@@ -93,7 +94,7 @@ if (!$archivos) {
         }
         $docs[] = ['nombre' => $par[0], 'contenido' => $par[1], 'version' => 1];
     }
-    local_chatbot_verificar($leidos === $nombres, 'los documentos se llaman como los Word del cliente y van en el orden 00…16');
+    local_chatbot_verificar($leidos === $nombres, 'los documentos se llaman como los del cliente y van en el orden 00…17');
     local_chatbot_verificar($sinclaves, 'ningún archivo trae marcas de clave de evaluación (la carga los rechazaría, RU-KB-001)');
 
     // Cada tarea: con material, dentro del presupuesto, sin secciones omitidas ni marcas a la vista.

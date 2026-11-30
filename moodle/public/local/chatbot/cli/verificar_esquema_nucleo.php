@@ -4,7 +4,7 @@
  *
  * Las define db/upgradelib.php (local_chatbot_nucleo_tablas()): db/upgrade.php las crea en los sitios instalados y db/install.xml
  * las trae para una instalacion nueva. Este verificador, sin base de datos, comprueba con las clases XMLDB de Moodle que:
- * install.xml es valido contra el XSD oficial; las once tablas del Nucleo son identicas en los dos lugares (campos, tipos,
+ * install.xml es valido contra el XSD oficial; las doce tablas del Nucleo son identicas en los dos lugares (campos, tipos,
  * largos, nulos, valores por defecto, claves, indices y comentarios); las tablas del Modulo 1 anterior siguen ahi; ningun
  * nombre es palabra reservada de un motor de base de datos; y el paso de upgrade.php y version.php estan al dia.
  *
@@ -70,20 +70,20 @@ foreach ($archivo->getStructure()->getTables() as $t) {
     $instalacion[$t->getName()] = $t;
 }
 
-// --- Las once tablas del Nucleo (la encuesta, desde la v1.42.0) ---
+// --- Las doce tablas del Nucleo (la encuesta desde la v1.42.0; la revision experta desde la v1.43.0) ---
 $esperadas = ['local_chatbot_nucleo_perfil', 'local_chatbot_nucleo_diag', 'local_chatbot_nucleo_pagina',
     'local_chatbot_nucleo_intento', 'local_chatbot_nucleo_proyecto', 'local_chatbot_nucleo_pdp', 'local_chatbot_nucleo_meta',
     'local_chatbot_nucleo_pdp_ver', 'local_chatbot_nucleo_ajuste', 'local_chatbot_nucleo_resultado',
-    'local_chatbot_nucleo_encuesta'];
+    'local_chatbot_nucleo_encuesta', 'local_chatbot_nucleo_revision'];
 $definidas = [];
 foreach (local_chatbot_nucleo_tablas() as $t) {
     $definidas[$t->getName()] = $t;
 }
-local_chatbot_verificar(array_keys($definidas) === $esperadas, 'upgradelib define las once tablas del Núcleo, en orden');
+local_chatbot_verificar(array_keys($definidas) === $esperadas, 'upgradelib define las doce tablas del Núcleo, en orden');
 $enxml = array_values(array_filter(array_keys($instalacion), static function(string $n): bool {
     return strpos($n, 'local_chatbot_nucleo_') === 0;
 }));
-local_chatbot_verificar($enxml === $esperadas, 'install.xml trae las mismas once tablas del Núcleo, ni más ni menos');
+local_chatbot_verificar($enxml === $esperadas, 'install.xml trae las mismas doce tablas del Núcleo, ni más ni menos');
 
 $validas = true;
 $iguales = true;
@@ -188,6 +188,9 @@ local_chatbot_verificar(preg_match('/if \(\$oldversion < 2026113000\) \{.*?local
 local_chatbot_verificar(preg_match('/if \(\$oldversion < 2026113010\) \{.*?local_chatbot_nucleo_tablas\(\).*?'
         . 'table_exists.*?create_table.*?upgrade_plugin_savepoint\(true, 2026113010,/s', $upgrade) === 1,
     'upgrade.php crea la tabla de la encuesta (y cualquier tabla del Núcleo que falte) en el paso 2026113010');
+local_chatbot_verificar(preg_match('/if \(\$oldversion < 2026113012\) \{.*?drop_field.*?local_chatbot_nucleo_tablas\(\).*?'
+        . 'create_table.*?upgrade_plugin_savepoint\(true, 2026113012,/s', $upgrade) === 1,
+    'upgrade.php ajusta la encuesta a ocho preguntas y crea la revisión experta en el paso 2026113012');
 local_chatbot_verificar($puntos !== [] && max($puntos) <= $version && $version >= 2026113000,
     'version.php no queda por debajo del último paso de upgrade.php');
 

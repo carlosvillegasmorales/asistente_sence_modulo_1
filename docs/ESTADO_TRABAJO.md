@@ -1,11 +1,12 @@
 # Estado del trabajo — actualizado 30-11-2026
 
 > **30-11 → nuevo Módulo 1 «Núcleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras», `M1-v1.36.0` a
-> `M1-v1.42.0` en la rama `modulo1-nucleo`** (sin subir a GitHub; desplegada solo en el VPS propio, curso 25; el VPS del cliente
+> `M1-v1.43.0` en la rama `modulo1-nucleo`** (sin subir a GitHub; desplegada solo en el VPS propio, curso 25; el VPS del cliente
 > sigue en `M1-v1.35.0`). Plan por fases en `docs/PLAN_MODULO1_NUEVO.md`, guía en `docs/GUIA_INSTALAR_NUCLEO.md`. Construido:
 > librería del ámbito `nucleo`, once tablas, las seis pestañas (perfil y bienvenida, diagnóstico, ruta base etapas 1 a 3,
 > proyecto integrador, PDP con apoyos adaptativos, articulación con los Módulos 2 y 3), tablero de tres vistas, avisos y
-> encuesta. Probado con la IA real (Gemini) por CLI con la cuenta de prueba `nucleo.prueba.pdp`. **Falta:** el quiz de cada
+> encuesta según la «Propuesta de dashboard del Módulo 1» del cliente (documento 9), y el perfil ChileValora en la librería.
+> Probado con la IA real (Gemini) por CLI con la cuenta de prueba `nucleo.prueba.pdp`. **Falta:** el quiz de cada
 > unidad (decisión D-1 del cliente; sin él las pestañas 4 a 6 no se abren para cuentas reales), la revisión visual en el
 > navegador, las decisiones del cliente anotadas en el plan, la prueba en el curso 10 del cliente y unir la rama a `main`.
 > El SPEC y el manual siguen describiendo el Módulo 1 anterior. Detalle en `CHANGES.md`.

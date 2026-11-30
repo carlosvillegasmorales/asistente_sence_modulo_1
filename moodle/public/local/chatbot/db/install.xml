@@ -1102,13 +1102,20 @@
         <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_chatbot_nucleo_encuesta" COMMENT="Modulo 1 Nucleo: percepcion de utilidad del asistente al cerrar el modulo, para el tablero (calidad del agente); una por persona y curso">
+    <TABLE NAME="local_chatbot_nucleo_encuesta" COMMENT="Modulo 1 Nucleo: encuesta breve de calidad del agente al validar el PDP (propuesta de dashboard, seccion 6); una por persona y curso">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="utilidad" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 (nada util) a 5 (muy util)"/>
-        <FIELD NAME="comentario" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Comentario opcional"/>
+        <FIELD NAME="p1" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Pregunta 1: 1 (muy en desacuerdo) a 5 (muy de acuerdo); 0 sin respuesta"/>
+        <FIELD NAME="p2" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Pregunta 2: 1 (muy en desacuerdo) a 5 (muy de acuerdo); 0 sin respuesta"/>
+        <FIELD NAME="p3" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Pregunta 3: 1 (muy en desacuerdo) a 5 (muy de acuerdo); 0 sin respuesta"/>
+        <FIELD NAME="p4" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Pregunta 4: 1 (muy en desacuerdo) a 5 (muy de acuerdo); 0 sin respuesta"/>
+        <FIELD NAME="p5" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Pregunta 5: 1 (muy en desacuerdo) a 5 (muy de acuerdo); 0 sin respuesta"/>
+        <FIELD NAME="p6" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Pregunta 6: 1 (muy en desacuerdo) a 5 (muy de acuerdo); 0 sin respuesta"/>
+        <FIELD NAME="errores" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Pregunta 7: 1 si detecto errores"/>
+        <FIELD NAME="tipos" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="Tipos de error: perfil, contenido, regla u otro, separados por coma"/>
+        <FIELD NAME="comentario" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Pregunta 8: comentario o sugerencia"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
@@ -1116,6 +1123,25 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="userid_courseid" UNIQUE="true" FIELDS="userid, courseid"/>
+        <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_nucleo_revision" COMMENT="Modulo 1 Nucleo: revision experta de un proyecto integrador por una persona del equipo, para calibrar la aplicacion de la rubrica por el asistente; una por version del proyecto">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="proyectoid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Version revisada del proyecto"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Persona duena del proyecto"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="revisorid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Persona del equipo que revisa"/>
+        <FIELD NAME="niveles" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Nivel de cada criterio segun la revision, en JSON"/>
+        <FIELD NAME="comentario" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="proyectoid" UNIQUE="true" FIELDS="proyectoid"/>
         <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
       </INDEXES>
     </TABLE>

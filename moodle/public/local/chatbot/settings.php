@@ -130,11 +130,11 @@ if ($hassiteconfig) {
         $settings->add(new admin_setting_configtext('local_chatbot/' . $ajuste, get_string($ajuste . '_setting', 'local_chatbot'),
             get_string($ajuste . '_setting_desc', 'local_chatbot'), 0, PARAM_INT));
     }
-    // Modulo 1 «Nucleo»: plazos (dias) de los avisos «Proceso detenido» y «PDP sin validar».
-    foreach (['nucleoplazodetenido' => \local_chatbot\tablero_nucleo::PLAZO_DETENIDO,
-            'nucleoplazopdp' => \local_chatbot\tablero_nucleo::PLAZO_PDP] as $ajuste => $defecto) {
-        $settings->add(new admin_setting_configtext('local_chatbot/' . $ajuste, get_string($ajuste . '_setting', 'local_chatbot'),
-            get_string($ajuste . '_setting_desc', 'local_chatbot'), $defecto, PARAM_INT));
+    // Modulo 1 «Nucleo»: plazos «X» (dias) de los avisos de la propuesta de dashboard (seccion 4); los define el cliente.
+    foreach (\local_chatbot\tablero_nucleo::PLAZOS as $aviso => $defecto) {
+        $settings->add(new admin_setting_configtext('local_chatbot/nucleoplazo' . $aviso,
+            get_string('nucleoplazo_setting', 'local_chatbot', get_string('nc_av_nombre_' . $aviso, 'local_chatbot')),
+            get_string('nucleoplazo_setting_desc', 'local_chatbot'), $defecto, PARAM_INT));
     }
 
     // Indicadores: nombres de las personas detenidas. Apagado por defecto: el panel es anonimo.

@@ -34,6 +34,12 @@ class nucleo_asistente {
     /** @var string[] Paginas de apoyo de una meta del PDP (ref = id de la meta) y la realimentacion del desafio. */
     const APOYOS = ['microcapsula', 'casobreve', 'desafio', 'desafiofb'];
 
+    /** @var string[] Paginas que el asistente entrega en JSON (la plataforma arma la pagina). */
+    const JSON = ['pdp', 'proyecto', 'articulacion'];
+
+    /** @var string[] Letras de las alternativas de la pregunta de la microcapsula. */
+    const LETRAS = ['a', 'b', 'c', 'd'];
+
     /** @var string Reglas de la plataforma, comunes a todas las paginas. */
     const PLATAFORMA = 'CÓMO SE APLICA EN ESTA PLATAFORMA (obligatorio):' . "\n"
         . '- Entregue solo el cuerpo de la página, en Markdown (títulos con ##, listas y tablas en Markdown), sin bloques de '
@@ -109,8 +115,11 @@ class nucleo_asistente {
             . 'frase), «Idea central» (150 a 250 palabras: uno a tres conceptos del documento de referencia de la unidad, con su '
             . 'anclaje en EDECOMP), «Ejemplo» (60 a 100 palabras, en el curso de aplicación), «Error frecuente» (40 a 60 palabras: '
             . 'el error que originó la brecha y cómo evitarlo) y «Pregunta de aplicación» (una pregunta de selección múltiple con '
-            . 'cuatro alternativas, la respuesta y la realimentación de cada alternativa, con las reglas del quiz). Se lee en 10 '
-            . 'minutos.' . "\n"
+            . 'cuatro alternativas, con las reglas del quiz). Se lee en 10 minutos.' . "\n"
+            . '- La persona responde la pregunta en la página antes de ver la respuesta: en «Pregunta de aplicación» escriba solo el '
+            . 'enunciado y las alternativas a), b), c) y d), una por línea; después, bajo el título «### Respuesta y '
+            . 'realimentación», la respuesta correcta y la realimentación de cada alternativa. Termine con la marca '
+            . '[[RESPUESTA: c]], con la letra de la alternativa correcta (la plataforma la usa y no la muestra).' . "\n"
             . '- Ajuste la presentación a la preferencia de apoyo, según el documento 5, sección 4.1.',
         'casobreve' => '- Entregue solo el caso breve de la meta, con el formato del documento 5, sección 4.3: «Situación» (100 a '
             . '150 palabras, de su curso o sector, con el dato determinante de la decisión en que falló), «Preguntas» (dos: qué '
@@ -323,11 +332,63 @@ class nucleo_asistente {
         if ($ajustes !== '') {
             $datos[] = 'SOLICITUD DE AJUSTE DE LA PERSONA (regenere solo lo pedido, si es compatible con las reglas):';
             $datos[] = $ajustes;
+            if (!in_array($tipo, self::JSON, true)) {
+                // Especificacion TI, flujo 8: «version ajustada del elemento, o explicacion de la regla que lo impide».
+                $datos[] = 'Si una regla impide el ajuste, entregue la versión vigente sin cambios y termine con la marca '
+                    . '[[REGLA: la regla que lo impide, en una frase]].';
+            }
             $datos[] = 'VERSIÓN VIGENTE DE LA PÁGINA:';
             $datos[] = (string) ($c['actual'] ?? '');
         }
         $partes[] = implode("\n", $datos);
         return implode("\n\n", $partes);
+    }
+
+    /**
+     * La letra correcta de la pregunta de la microcapsula: la marca [[RESPUESTA: c]] al final, que no se muestra. Funcion pura.
+     *
+     * @param string $markdown
+     * @return array [texto sin la marca, letra a..d o null].
+     */
+    public static function parse_answer(string $markdown): array {
+        $letra = null;
+        if (preg_match('/\[\[\s*RESPUESTA\s*:\s*([a-dA-D])\s*\]\]/u', $markdown, $m)) {
+            $letra = strtolower($m[1]);
+        }
+        return [trim((string) preg_replace('/\s*\[\[\s*RESPUESTA\s*:[^\]]*\]\]\s*/u', "\n", $markdown)), $letra];
+    }
+
+    /**
+     * La regla que impide un ajuste, si el asistente la explico con la marca [[REGLA: …]] (Especificacion TI, flujo 8). Funcion
+     * pura.
+     *
+     * @param string $markdown
+     * @return array [texto sin la marca, regla o null].
+     */
+    public static function parse_rule(string $markdown): array {
+        $regla = null;
+        if (preg_match('/\[\[\s*REGLA\s*:\s*([^\]]+?)\s*\]\]/u', $markdown, $m)) {
+            $regla = \core_text::substr(trim($m[1]), 0, 500);
+        }
+        return [trim((string) preg_replace('/\s*\[\[\s*REGLA\s*:[^\]]*\]\]\s*/u', "\n", $markdown)), $regla];
+    }
+
+    /**
+     * La persona responde la pregunta de la microcapsula (una vez): se guarda la letra en la seccion editable de la pagina.
+     *
+     * @param int $id Pagina de la microcapsula.
+     * @param int $userid
+     * @param string $letra
+     * @return bool
+     */
+    public static function answer_question(int $id, int $userid, string $letra): bool {
+        global $DB;
+        $fila = $DB->get_record('local_chatbot_nucleo_pagina', ['id' => $id, 'userid' => $userid, 'tipo' => 'microcapsula']);
+        if (!$fila || $fila->generacion !== self::LISTO || trim((string) $fila->respuesta) !== '' || !in_array($letra, self::LETRAS, true)) {
+            return false;
+        }
+        $DB->update_record('local_chatbot_nucleo_pagina', (object) ['id' => $id, 'respuesta' => $letra, 'timemodified' => time()]);
+        return true;
     }
 
     /**
@@ -453,9 +514,10 @@ class nucleo_asistente {
             if (in_array($fila->generacion, [self::PENDIENTE, self::PROCESANDO], true)) {
                 return $id;
             }
-            $DB->update_record('local_chatbot_nucleo_pagina', (object) ['id' => $id, 'generacion' => self::PENDIENTE,
+            // Una microcapsula nueva trae otra pregunta: la respuesta anterior no vale.
+            $DB->update_record('local_chatbot_nucleo_pagina', (object) (['id' => $id, 'generacion' => self::PENDIENTE,
                 'ajustes' => $ajustes, 'error' => null, 'rondas' => (int) $fila->rondas + ($ajustes !== '' ? 1 : 0),
-                'timemodified' => time()]);
+                'timemodified' => time()] + ($tipo === 'microcapsula' ? ['respuesta' => null] : [])));
         }
         if ($ajustes !== '') {
             $DB->insert_record('local_chatbot_nucleo_ajuste', (object) ['userid' => $userid, 'courseid' => $courseid,
@@ -519,6 +581,7 @@ class nucleo_asistente {
      * @return array [estado, campos a guardar].
      */
     private static function generate(\stdClass $fila): array {
+        global $DB;
         $tarea = self::task_of((string) $fila->tipo);
         if ($tarea === null) {
             return [self::ERROR, ['error' => 'tipo']];
@@ -628,9 +691,26 @@ class nucleo_asistente {
         if (trim($markdown) === '') {
             return [self::ERROR, ['error' => 'ilegible']];
         }
+        $extra = [];
         if ($fila->tipo === 'desafiofb') {
             [$markdown, $logro] = nucleo_pdp::parse_achievement($markdown);
             nucleo_pdp::achievement((int) $fila->ref, $logro);
+            $extra['logro'] = $logro;
+        }
+        if ($fila->tipo === 'microcapsula') {
+            [$markdown, $extra['correcta']] = self::parse_answer($markdown);
+        }
+        if (trim((string) $fila->ajustes) !== '') {
+            // El asistente explico la regla que impide el ajuste: la pagina queda como estaba y la solicitud, explicada.
+            [$markdown, $regla] = self::parse_rule($markdown);
+            if ($regla !== null) {
+                $extra['regla'] = $regla;
+                $ultimo = $DB->get_records('local_chatbot_nucleo_ajuste', ['paginaid' => $fila->id], 'id DESC', 'id', 0, 1);
+                if ($ultimo) {
+                    $DB->update_record('local_chatbot_nucleo_ajuste', (object) ['id' => reset($ultimo)->id, 'estado' => 'rechazado',
+                        'respuesta' => $regla, 'timemodified' => time()]);
+                }
+            }
         }
         if (in_array($fila->tipo, self::APOYOS, true)) {
             // El apoyo responde a una meta: si la meta cambia despues, la pagina lo avisa y ofrece generarlo de nuevo.
@@ -642,7 +722,9 @@ class nucleo_asistente {
             'revisar' => centro_recursos::count_review_marks($html), 'version' => (int) $fila->version + 1,
             'huella' => sha1(implode('|', $huella)), 'contexto' => json_encode(['nota' => $nota,
                 'perfilversion' => (int) $perfil->version, 'base' => $base,
-                'avisos' => $etapa ? self::stage_warnings($unidad, $etapa, $html) : []], JSON_UNESCAPED_UNICODE),
+                'avisos' => $etapa ? self::stage_warnings($unidad, $etapa, $html) : [],
+                // Las marcas publicadas (para el tablero: corregidas ÷ publicadas).
+                'marcas' => centro_recursos::count_review_marks($html)] + $extra, JSON_UNESCAPED_UNICODE),
             'modelo' => (string) $modelo, 'promptversion' => self::PROMPT_VERSION . '/' . nucleo_prompt::HUELLA,
             'timeaccepted' => 0]];
     }

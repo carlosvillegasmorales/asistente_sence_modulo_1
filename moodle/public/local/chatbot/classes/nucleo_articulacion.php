@@ -590,6 +590,8 @@ class nucleo_articulacion {
                 nucleo_pdp::DESCARTADA], true)) {
             $DB->update_record('local_chatbot_nucleo_meta', (object) ['id' => $meta->id, 'estado' => nucleo_pdp::COMPLETADA,
                 'timemodified' => $ahora]);
+            // Tablero: «metas confirmadas en la practica» (completadas por un resultado de los Modulos 2 o 3).
+            nucleo_pdp::mark((int) $pdp->id, 'completadas_por', (int) $meta->id, 'articulacion');
             $entra = nucleo_pdp::promote_waiting((int) $pdp->id);
             return 'Meta ' . $d . ' completada' . ($entra !== '' ? '; entra la brecha en espera ' . $entra : '') . '.';
         }
@@ -610,10 +612,7 @@ class nucleo_articulacion {
      * @return void
      */
     private static function mark_accepted(int $pdpid, int $metaid): void {
-        global $DB;
-        $sintesis = (array) json_decode((string) $DB->get_field('local_chatbot_nucleo_pdp', 'sintesis', ['id' => $pdpid]), true);
-        $sintesis['aceptadas'][$metaid] = time();
-        $DB->set_field('local_chatbot_nucleo_pdp', 'sintesis', json_encode($sintesis, JSON_UNESCAPED_UNICODE), ['id' => $pdpid]);
+        nucleo_pdp::mark($pdpid, 'aceptadas', $metaid, time());
     }
 
     /**

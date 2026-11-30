@@ -188,12 +188,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
 
     // Encuesta de utilidad del asistente (tablero, calidad del agente): una vez, con el modulo cerrado (PDP validado).
     if ($action === 'encuesta') {
-        $r = \local_chatbot\tablero_nucleo::clean_survey(optional_param('utilidad', 0, PARAM_INT),
-            optional_param('comentario', '', PARAM_TEXT));
+        $raw = ['errores' => optional_param('errores', '', PARAM_ALPHA), 'tipos' => optional_param_array('tipos', [], PARAM_ALPHA),
+            'comentario' => optional_param('comentario', '', PARAM_TEXT)];
+        foreach (array_keys(\local_chatbot\tablero_nucleo::ENCUESTA) as $n) {
+            $raw['p' . $n] = optional_param('p' . $n, 0, PARAM_INT);
+        }
+        $r = \local_chatbot\tablero_nucleo::clean_survey($raw);
         $ok = $r && $DB->record_exists('local_chatbot_nucleo_pdp', ['userid' => $USER->id, 'courseid' => $courseid,
             'estado' => nucleo::VALIDADO]) && \local_chatbot\tablero_nucleo::save_survey($USER->id, $courseid, $r);
-        redirect($url(6), get_string($ok ? 'nc_encuesta_gracias' : 'nc_encuesta_falta', 'local_chatbot'), null,
+        redirect($url(5), get_string($ok ? 'nc_encuesta_gracias' : 'nc_encuesta_falta', 'local_chatbot'), null,
             $ok ? \core\output\notification::NOTIFY_SUCCESS : \core\output\notification::NOTIFY_WARNING);
+    }
+    // La persona responde la pregunta de la microcapsula (una vez) y ve la realimentacion.
+    if ($action === 'microresp') {
+        nucleo_asistente::answer_question(optional_param('id', 0, PARAM_INT), $USER->id, optional_param('letra', '', PARAM_ALPHA));
+        redirect(new moodle_url($url(5, ['meta' => optional_param('meta', 0, PARAM_INT)]), null, 'producto'));
     }
 
     // Pestana 6: aceptar (con lo que la persona edito) o descartar una propuesta de actualizacion del PDP.
@@ -402,7 +411,13 @@ function local_chatbot_nucleo_pagina(?\stdClass $fila, int $pestana, string $ant
     }
     $cuerpo = centro_recursos::highlight_review_marks((string) $fila->contenido);
     if (!empty($opciones['plegar'])) {
-        $cuerpo = nucleo_pdp::fold_answer($cuerpo, (string) $opciones['plegar']);
+        $cuerpo = nucleo_pdp::fold_answer($cuerpo, (string) $opciones['plegar'], (string) ($opciones['plegar_titulo']
+            ?? 'Respuesta comentada'), !empty($opciones['plegar_abierto']));
+    }
+    if (!empty($ctx['regla'])) {
+        // Especificacion TI, flujo 8: el asistente explico la regla que impide el ajuste pedido.
+        $html .= '<div class="alert alert-info small">' . get_string('nc_ajuste_regla', 'local_chatbot', s((string) $ctx['regla']))
+            . '</div>';
     }
     $html .= '<div class="nucleo-producto">' . $cuerpo . '</div>' . $despues . '</div></div>';
 
@@ -806,6 +821,34 @@ if ($modelo['pasos'][$pestana]['locked']) {
                     }
                     echo local_chatbot_nucleo_pagina($fb, 5, '', '', '', $extra, ['confirmar' => false, 'ajustes' => false]);
                 }
+            } else if ($m->apoyo === nucleo_pdp::MICROCAPSULA) {
+                // La pregunta de aplicacion se responde en la pagina; la respuesta y la realimentacion se ven al responder.
+                $correcta = (string) (((array) json_decode((string) $fila->contexto, true))['correcta'] ?? '');
+                $letra = trim((string) $fila->respuesta);
+                $despues = '';
+                if ($fila->generacion === nucleo_asistente::LISTO && $correcta !== '') {
+                    if ($letra === '') {
+                        $despues = '<form method="post" action="' . $url(5, $extra)->out(false) . '" class="border rounded p-2 mt-3 bg-light">'
+                            . '<input type="hidden" name="sesskey" value="' . sesskey() . '"><input type="hidden" name="action" value="microresp">'
+                            . '<input type="hidden" name="id" value="' . (int) $fila->id . '"><input type="hidden" name="meta" value="'
+                            . (int) $m->id . '"><fieldset><legend class="fs-6 fw-medium">' . get_string('nc_micro_responder', 'local_chatbot')
+                            . '</legend><div class="d-flex flex-wrap gap-3 mb-2">';
+                        foreach (nucleo_asistente::LETRAS as $l) {
+                            $despues .= '<div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="letra" '
+                                . 'value="' . $l . '" id="micro_' . $l . '" required><label class="form-check-label" for="micro_' . $l . '">'
+                                . $l . ')</label></div>';
+                        }
+                        $despues .= '</div></fieldset><button class="btn btn-sm btn-primary" type="submit">'
+                            . get_string('nc_micro_enviar', 'local_chatbot') . '</button></form>';
+                    } else {
+                        $despues = '<div class="alert ' . ($letra === $correcta ? 'alert-success' : 'alert-info') . ' small mt-3">'
+                            . get_string($letra === $correcta ? 'nc_micro_correcta' : 'nc_micro_incorrecta', 'local_chatbot',
+                                (object) ['tuya' => $letra, 'correcta' => $correcta]) . '</div>';
+                    }
+                }
+                echo local_chatbot_nucleo_pagina($fila, 5, $encabezado, $despues, '', $extra, ['plegar' =>
+                    get_string('nc_micro_ver_respuesta', 'local_chatbot'), 'plegar_titulo' => 'Respuesta y realimentación',
+                    'plegar_abierto' => $letra !== '' || $correcta === '']);
             } else {
                 $casobreve = $m->apoyo === nucleo_pdp::CASOBREVE;
                 echo local_chatbot_nucleo_pagina($fila, 5, $encabezado, '', $casobreve ? get_string('nc_pdp_mi_respuesta', 'local_chatbot')
@@ -995,6 +1038,11 @@ if ($modelo['pasos'][$pestana]['locked']) {
         if ($validado) {
             echo '<div class="alert alert-success small mb-0">' . get_string('nc_pdp_validado_el', 'local_chatbot',
                 userdate((int) $pdp->timevalidated)) . '</div>';
+            // Encuesta breve de calidad del agente, una vez, al validar el PDP (propuesta de dashboard, seccion 6).
+            if (\local_chatbot\ux::on('tableronucleo')
+                    && !$DB->record_exists('local_chatbot_nucleo_encuesta', ['userid' => $USER->id, 'courseid' => $courseid])) {
+                echo \local_chatbot\nucleo_form::survey($url(5)->out(false));
+            }
         } else {
             echo '<p class="small text-muted">' . get_string('nc_pdp_validar_ayuda', 'local_chatbot') . '</p>';
             if ($issues) {
@@ -1046,24 +1094,6 @@ if ($modelo['pasos'][$pestana]['locked']) {
     }
     echo '<a class="btn btn-outline-secondary" href="' . (new moodle_url('/course/view.php', ['id' => $courseid, 'section' => 5]))->out()
         . '">' . get_string('nc_art_seccion', 'local_chatbot') . '</a></div></div></div>';
-
-    // Encuesta de utilidad del asistente, una vez, con el modulo cerrado.
-    if (\local_chatbot\ux::on('tableronucleo') && $pdp && $pdp->estado === nucleo::VALIDADO
-            && !$DB->record_exists('local_chatbot_nucleo_encuesta', ['userid' => $USER->id, 'courseid' => $courseid])) {
-        echo '<form method="post" action="' . $url(6)->out(false) . '" class="card mb-4 border-info"><div class="card-body">'
-            . '<input type="hidden" name="sesskey" value="' . sesskey() . '"><input type="hidden" name="action" value="encuesta">'
-            . '<fieldset><legend class="fs-6 fw-medium">' . get_string('nc_encuesta_pregunta', 'local_chatbot') . '</legend>'
-            . '<div class="d-flex flex-wrap gap-3 mb-2">';
-        foreach (\local_chatbot\tablero_nucleo::UTILIDAD as $u) {
-            echo '<div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="utilidad" value="' . $u
-                . '" id="enc_' . $u . '" required><label class="form-check-label small" for="enc_' . $u . '">'
-                . get_string('nc_encuesta_' . $u, 'local_chatbot') . '</label></div>';
-        }
-        echo '</div></fieldset><label class="form-label small" for="enc_com">' . get_string('nc_encuesta_comentario', 'local_chatbot')
-            . '</label><textarea class="form-control form-control-sm mb-2" rows="2" id="enc_com" name="comentario" maxlength="1000">'
-            . '</textarea><button class="btn btn-sm btn-primary" type="submit">' . get_string('nc_encuesta_enviar', 'local_chatbot')
-            . '</button></div></form>';
-    }
 
     // 2. PDP vigente.
     echo '<h3 class="h5">' . get_string('nc_art_pdp_titulo', 'local_chatbot') . '</h3>';

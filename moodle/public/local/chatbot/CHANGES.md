@@ -1,5 +1,40 @@
 # Changelog
 
+## M1-v1.43.0 (2026-11-30)
+
+**Núcleo: tablero según la «Propuesta de dashboard del Módulo 1» del cliente (documento 9)**, que reemplaza el tablero de la
+v1.42.0 (hecho sobre la sección 10 de la Arquitectura). Versión `2026113012`: la encuesta pasa a ocho preguntas (la tabla de la
+v1.42.0 solo existía en el VPS propio) y hay una tabla nueva, `local_chatbot_nucleo_revision` (revisión experta).
+
+- **Vista individual**: avisos, próximo paso, avance y tiempo por pestaña frente al calendario de la bienvenida, niveles
+  declarado, demostrado y final con sus alertas, quizzes por criterio y «Mi análisis», proyecto (puntaje, criterios con la
+  autoevaluación al lado y efecto de la versión revisada), metas con su plazo (las atrasadas, marcadas) y apoyos sin abrir.
+- **Vista acumulada** (coordinación): indicadores A a F —tasas de inicio y de cierre, avance y mediana de días por pestaña,
+  perfil (P1, P3, P5, P8, P9), niveles, alertas y prioridades declaradas por dimensión, revisión del diagnóstico, resultado y
+  brecha por criterio del quiz, «Mi análisis», coherencia del diagnóstico, puntaje, criterios de la rúbrica, autoevaluación
+  (sobre y subestimación), versión revisada, metas por dimensión y prioridad, estado de las metas, cumplimiento de plazos, uso
+  de los apoyos, preferencia, paso al Módulo 2, actualizaciones por fuente, metas confirmadas en la práctica y calidad del
+  diseño según el diagnóstico—, con filtros de organismo ejecutor (institución del perfil de Moodle), cohorte (grupos), sector,
+  modalidad y período. Con un filtro que deja menos de cinco personas no se muestra nada.
+- **Calidad del agente**: solicitudes de ajuste por producto (sobre las páginas publicadas) y explicadas por una regla, motivos
+  recientes, marcas REVISAR corregidas por producto, propuestas aceptadas sin cambios, **calibración del proyecto** (una persona
+  del equipo revisa a ciegas una muestra de proyectos con la rúbrica; el tablero compara con el asistente) y la encuesta (tasa de
+  respuesta, promedios, índice de calidad, errores por tipo y comentarios). **Siete alertas** de la sección 5.
+- **Diez avisos** de la sección 4 con sus sugerencias textuales (ficha incompleta, diagnóstico pendiente, unidad detenida, brecha
+  en el quiz, proyecto pendiente, criterio en nivel inicial, PDP por validar, plazo de una meta, propuesta de actualización y
+  encuesta pendiente). Un plazo «X» por aviso en la administración (`nucleoplazo*`, 7 días hasta que el cliente los defina).
+- **Encuesta breve de ocho preguntas**, textual (sección 6), al validar el PDP en la pestaña 5.
+- **Datos nuevos que el tablero necesita**: la pregunta de la microcápsula se responde en la página (la respuesta y la
+  realimentación se ven al responder; marca `[[RESPUESTA: x]]`); un ajuste que una regla impide queda «explicado por una regla»
+  (marca `[[REGLA: …]]`, se muestra a la persona); se anota qué metas se editaron antes de aceptarlas y cuáles completó un
+  desafío o un resultado de los Módulos 2 y 3; el plazo de una meta («Semana N» o una fecha) se lee como fecha.
+- **Perfil ChileValora en la librería**: `deploy/libreria_nucleo/17_perfil_chilevalora.md`, generado por
+  `tools/libreria/generar_perfil_nucleo.py` desde el PDF del cliente (tres UCL con sus actividades clave y criterios de
+  desempeño y las competencias transversales), enrutado a las unidades 1 a 4 y a los apoyos del PDP. Cargar con
+  `cargar_libreria.php --ambito=nucleo`.
+- **Verificadores**: `verificar_nucleo_fase6.php` (48 casos), `verificar_esquema_nucleo.php` (doce tablas) y
+  `verificar_libreria_nucleo.php` (18 documentos).
+
 ## M1-v1.42.1 (2026-11-30)
 
 **Núcleo: una página pedida en segundo plano ya no se da por caída antes de abrirla.** Encontrado en la prueba de las pantallas

@@ -264,18 +264,41 @@ function local_chatbot_nucleo_tablas(): array {
     $t->add_index('courseid', XMLDB_INDEX_NOTUNIQUE, ['courseid']);
     $tablas[] = $t;
 
-    // Tablero (Fase 6, v1.42.0): percepcion de utilidad del asistente al cerrar el modulo (calidad del agente).
+    // Tablero (propuesta de dashboard del Modulo 1, seccion 6): encuesta breve de calidad del agente al validar el PDP.
     $t = new xmldb_table('local_chatbot_nucleo_encuesta');
-    $t->setComment('Modulo 1 Nucleo: percepcion de utilidad del asistente al cerrar el modulo, para el tablero (calidad del '
-        . 'agente); una por persona y curso');
+    $t->setComment('Modulo 1 Nucleo: encuesta breve de calidad del agente al validar el PDP (propuesta de dashboard, seccion 6); '
+        . 'una por persona y curso');
     $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
     $t->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
     $t->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
-    $t->add_field('utilidad', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0')->setComment('1 (nada util) a 5 (muy util)');
-    $t->add_field('comentario', XMLDB_TYPE_TEXT)->setComment('Comentario opcional');
+    foreach (range(1, 6) as $n) {
+        $t->add_field('p' . $n, XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0')
+            ->setComment('Pregunta ' . $n . ': 1 (muy en desacuerdo) a 5 (muy de acuerdo); 0 sin respuesta');
+    }
+    $t->add_field('errores', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0')->setComment('Pregunta 7: 1 si detecto errores');
+    $t->add_field('tipos', XMLDB_TYPE_CHAR, '100')->setComment('Tipos de error: perfil, contenido, regla u otro, separados por coma');
+    $t->add_field('comentario', XMLDB_TYPE_TEXT)->setComment('Pregunta 8: comentario o sugerencia');
     $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
     $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
     $t->add_index('userid_courseid', XMLDB_INDEX_UNIQUE, ['userid', 'courseid']);
+    $t->add_index('courseid', XMLDB_INDEX_NOTUNIQUE, ['courseid']);
+    $tablas[] = $t;
+
+    // Calidad del agente: revision experta de una muestra de proyectos para calibrar la rubrica (indicador «Calibracion del
+    // proyecto»).
+    $t = new xmldb_table('local_chatbot_nucleo_revision');
+    $t->setComment('Modulo 1 Nucleo: revision experta de un proyecto integrador por una persona del equipo, para calibrar la '
+        . 'aplicacion de la rubrica por el asistente; una por version del proyecto');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('proyectoid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL)->setComment('Version revisada del proyecto');
+    $t->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL)->setComment('Persona duena del proyecto');
+    $t->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('revisorid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL)->setComment('Persona del equipo que revisa');
+    $t->add_field('niveles', XMLDB_TYPE_TEXT)->setComment('Nivel de cada criterio segun la revision, en JSON');
+    $t->add_field('comentario', XMLDB_TYPE_TEXT);
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('proyectoid', XMLDB_INDEX_UNIQUE, ['proyectoid']);
     $t->add_index('courseid', XMLDB_INDEX_NOTUNIQUE, ['courseid']);
     $tablas[] = $t;
 

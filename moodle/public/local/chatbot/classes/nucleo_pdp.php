@@ -599,6 +599,13 @@ class nucleo_pdp {
             return true;
         }
         $DB->update_record('local_chatbot_nucleo_meta', (object) (['id' => $metaid, 'timemodified' => time()] + $nuevo));
+        // Tablero (calidad del agente, «propuestas aceptadas sin cambios»): la persona cambio el texto antes de aceptarla.
+        if (array_intersect($cambios, ['meta', 'evidencia', 'plazo'])) {
+            $sintesis = (array) json_decode((string) $DB->get_field('local_chatbot_nucleo_pdp', 'sintesis', ['id' => $m->pdpid]), true);
+            if (empty($sintesis['aceptadas'][$metaid])) {
+                self::mark((int) $m->pdpid, 'editadas', $metaid, time());
+            }
+        }
         self::add_version((int) $m->pdpid, 'Meta ' . $m->dimension . ': cambia ' . implode(', ', $cambios) . '.',
             'Edición de la persona facilitadora.', $m->dimension . ' · ' . ($nuevo['estado'] !== $m->estado
                 ? 'estado ' . $m->estado . ' → ' . $nuevo['estado'] : 'sin cambio de estado') . '.', 'persona');
@@ -646,6 +653,23 @@ class nucleo_pdp {
             'apoyo' => $e ? self::support_for($e) : self::MICROCAPSULA, 'timemodified' => time()]);
         nucleo_asistente::request((int) $pdp->userid, (int) $pdp->courseid, 'pdp', $pdpid);
         return (string) $s->dimension;
+    }
+
+    /**
+     * Anota un dato de una meta en la sintesis del PDP, para el tablero: aceptadas, editadas (antes de aceptarla) o
+     * completadas_por (desafio o articulacion).
+     *
+     * @param int $pdpid
+     * @param string $clave
+     * @param int $metaid
+     * @param mixed $valor
+     * @return void
+     */
+    public static function mark(int $pdpid, string $clave, int $metaid, $valor): void {
+        global $DB;
+        $sintesis = (array) json_decode((string) $DB->get_field('local_chatbot_nucleo_pdp', 'sintesis', ['id' => $pdpid]), true);
+        $sintesis[$clave][$metaid] = $valor;
+        $DB->set_field('local_chatbot_nucleo_pdp', 'sintesis', json_encode($sintesis, JSON_UNESCAPED_UNICODE), ['id' => $pdpid]);
     }
 
     /**
@@ -725,6 +749,9 @@ class nucleo_pdp {
         }
         $DB->update_record('local_chatbot_nucleo_meta', (object) ['id' => $metaid,
             'estado' => $logro ? self::COMPLETADA : self::EN_CURSO, 'timemodified' => time()]);
+        if ($logro) {
+            self::mark((int) $m->pdpid, 'completadas_por', $metaid, 'desafio');
+        }
         $entra = $logro ? self::promote_waiting((int) $m->pdpid) : '';
         self::add_version((int) $m->pdpid, 'Meta ' . $m->dimension . ($logro ? ': completada' . ($entra ? '; entra la brecha en espera '
             . $entra : '') : ': vuelve a «en curso»') . '.', $logro ? 'El desafío se realimentó como logrado.'
@@ -756,17 +783,23 @@ class nucleo_pdp {
      * Pliega la «Respuesta comentada» del caso breve (documento 5, seccion 4.3: va al final, despues de «Mi respuesta») para
      * que la persona responda antes de leerla. Funcion pura.
      *
-     * @param string $html Pagina del caso breve.
+     * Tambien pliega la «Respuesta y realimentacion» de la pregunta de la microcapsula hasta que la persona responde.
+     *
+     * @param string $html Pagina del caso breve o de la microcapsula.
      * @param string $resumen Rotulo del boton que la despliega.
+     * @param string $titulo Titulo desde el que se pliega.
+     * @param bool $abierto Desplegado (la persona ya respondio).
      * @return string El HTML con la respuesta dentro de un <details>, o el mismo HTML si no encuentra el titulo.
      */
-    public static function fold_answer(string $html, string $resumen): string {
-        if (!preg_match('/<(h[1-6]|p)\b[^>]*>(?:(?!<\/\1>).)*?Respuesta comentada/su', $html, $m, PREG_OFFSET_CAPTURE)) {
+    public static function fold_answer(string $html, string $resumen, string $titulo = 'Respuesta comentada',
+            bool $abierto = false): string {
+        if (!preg_match('/<(h[1-6]|p)\b[^>]*>(?:(?!<\/\1>).)*?' . preg_quote($titulo, '/') . '/su', $html, $m, PREG_OFFSET_CAPTURE)) {
             return $html;
         }
         $corte = $m[0][1];
-        return substr($html, 0, $corte) . '<details class="nucleo-respuesta border rounded p-2 mt-3"><summary class="fw-medium">'
-            . htmlspecialchars($resumen, ENT_QUOTES, 'UTF-8') . '</summary>' . substr($html, $corte) . '</details>';
+        return substr($html, 0, $corte) . '<details class="nucleo-respuesta border rounded p-2 mt-3"' . ($abierto ? ' open' : '')
+            . '><summary class="fw-medium">' . htmlspecialchars($resumen, ENT_QUOTES, 'UTF-8') . '</summary>' . substr($html, $corte)
+            . '</details>';
     }
 
     /**

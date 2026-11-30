@@ -216,6 +216,20 @@ Decisiones tomadas al implementar:
   proceso detenido); los plazos de los dos que se repiten son ajustes del plugin (7 días por defecto).
 - Sin filtros de cohorte en la vista «Programa» (los Módulos 2 y 3 los tienen): se agregan cuando haya grupos reales.
 
+✅ **Fase 6b** (30-11-2026, `M1-v1.43.0`): el cliente entregó la «Propuesta de dashboard del Módulo 1» (documento 9, en
+`docs/Dashboar y otros/`) y el tablero se rehízo según ella: vistas individual, acumulada (con filtros y mínimo de cinco
+personas) y de calidad del agente; indicadores A a G; diez avisos; siete alertas; encuesta de ocho preguntas al validar el PDP;
+revisión experta de una muestra de proyectos. Con el mismo envío llegó el perfil ChileValora del facilitador (documento 17), que
+ahora está en la librería. Decisiones tomadas al implementar:
+
+- «Organismo ejecutor» es el campo **institución** del perfil de Moodle (la ficha no lo pide); «cohorte», los grupos del curso.
+- La pregunta de la microcápsula pasó a ser **interactiva** (el indicador «respuestas correctas» lo necesitaba).
+- «Errores recurrentes por ítem» y los demás indicadores del quiz se calcularán cuando exista el quiz (D-1).
+- «Por motivo» en las solicitudes de ajuste se muestra como la lista de motivos recientes: el formulario de ajustes es texto
+  libre, sin categorías.
+- **Por confirmar con el cliente**: los plazos «X» de los avisos (hoy 7 días cada uno) y que «organismo ejecutor» sea la
+  institución del perfil de Moodle.
+
 **Pendiente**: la prueba en el curso 10 del cliente y unir la rama a `main` (requieren la autorización del cliente y la
 decisión D-1 del quiz); el SPEC y el manual de facilitadores siguen describiendo el Módulo 1 anterior (decidir si el Núcleo entra
 en la misma matriz o en una propia); el proveedor de privacidad del plugin (falta para todos los módulos).

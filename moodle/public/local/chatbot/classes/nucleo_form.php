@@ -352,6 +352,44 @@ class nucleo_form {
     }
 
     /**
+     * Encuesta breve de calidad del agente (propuesta de dashboard, seccion 6), textual: preguntas 1 a 6 en escala de 1 a 5,
+     * errores detectados con su tipo y un comentario. Anonima en la vista de calidad del agente.
+     *
+     * @param string $accion URL del formulario.
+     * @return string
+     */
+    public static function survey(string $accion): string {
+        $html = '<form method="post" action="' . s($accion) . '" class="card mt-3 border-info"><div class="card-body">'
+            . '<input type="hidden" name="sesskey" value="' . sesskey() . '"><input type="hidden" name="action" value="encuesta">'
+            . '<h4 class="h6">' . get_string('nc_encuesta_titulo', 'local_chatbot') . '</h4><p class="small text-muted">'
+            . get_string('nc_encuesta_ayuda', 'local_chatbot') . '</p>';
+        foreach (tablero_nucleo::ENCUESTA as $n => $p) {
+            $html .= '<fieldset class="mb-2"><legend class="fs-6 mb-1">' . $n . '. ' . s($p[0]) . '</legend><div class="d-flex flex-wrap gap-2">';
+            foreach ([1, 2, 3, 4, 5] as $v) {
+                $html .= '<div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="p' . $n . '" value="' . $v
+                    . '" id="enc_' . $n . '_' . $v . '" required><label class="form-check-label small" for="enc_' . $n . '_' . $v . '">' . $v
+                    . ($v === 1 ? ' · ' . get_string('nc_encuesta_desacuerdo', 'local_chatbot') : ($v === 5 ? ' · '
+                    . get_string('nc_encuesta_acuerdo', 'local_chatbot') : '')) . '</label></div>';
+            }
+            $html .= '</div></fieldset>';
+        }
+        $html .= '<fieldset class="mb-2"><legend class="fs-6 mb-1">7. ' . s(tablero_nucleo::PREGUNTA_ERRORES) . '</legend>'
+            . '<div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="errores" value="no" id="enc_e_no" '
+            . 'required><label class="form-check-label small" for="enc_e_no">' . get_string('no') . '</label></div><div class="form-check '
+            . 'form-check-inline"><input class="form-check-input" type="radio" name="errores" value="si" id="enc_e_si"><label '
+            . 'class="form-check-label small" for="enc_e_si">' . get_string('yes') . '</label></div><div class="small text-muted mt-1">'
+            . get_string('nc_encuesta_tipos', 'local_chatbot') . '</div>';
+        foreach (tablero_nucleo::ERRORES as $k => $txt) {
+            $html .= '<div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="tipos[]" value="' . $k
+                . '" id="enc_t_' . $k . '"><label class="form-check-label small" for="enc_t_' . $k . '">' . s($txt) . '</label></div>';
+        }
+        return $html . '</fieldset><label class="form-label small" for="enc_com">8. ' . s(tablero_nucleo::PREGUNTA_COMENTARIO) . '</label>'
+            . '<textarea class="form-control form-control-sm mb-2" rows="2" id="enc_com" name="comentario" maxlength="1000"></textarea>'
+            . '<button class="btn btn-sm btn-primary" type="submit">' . get_string('nc_encuesta_enviar', 'local_chatbot')
+            . '</button></div></form>';
+    }
+
+    /**
      * Sintesis de evidencia del PDP: las ocho dimensiones con el resultado de cada fuente y la brecha (documento 5, 3.1 y 7.1).
      *
      * @param array $evidencia De nucleo_pdp::evidence().
