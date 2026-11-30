@@ -207,6 +207,19 @@ trabaja la unidad 1; las etapas de las unidades 2 a 4 se pueden generar y probar
 - Prueba completa con la IA real en el curso 25 y después en el curso 10 del cliente. Actualización del SPEC
   (`tools/matriz/datos_v5.py`), del manual de facilitadores, de `CLAUDE.md` y de `docs/ESTADO_TRABAJO.md`.
 
+✅ Tablero, avisos y encuesta construidos el 30-11-2026 (`M1-v1.42.0`): ver `CHANGES.md` y `docs/GUIA_INSTALAR_NUCLEO.md`.
+Decisiones tomadas al implementar:
+
+- La «percepción de utilidad» de la vista de calidad del agente necesitaba una fuente: una encuesta de una pregunta (1 a 5) y
+  un comentario, en la pestaña 6 con el módulo cerrado (tabla nueva `local_chatbot_nucleo_encuesta`).
+- Los avisos son seis (datos por confirmar, versión revisada recomendada, PDP sin validar, propuestas de articulación, encuesta y
+  proceso detenido); los plazos de los dos que se repiten son ajustes del plugin (7 días por defecto).
+- Sin filtros de cohorte en la vista «Programa» (los Módulos 2 y 3 los tienen): se agregan cuando haya grupos reales.
+
+**Pendiente**: la prueba en el curso 10 del cliente y unir la rama a `main` (requieren la autorización del cliente y la
+decisión D-1 del quiz); el SPEC y el manual de facilitadores siguen describiendo el Módulo 1 anterior (decidir si el Núcleo entra
+en la misma matriz o en una propia); el proveedor de privacidad del plugin (falta para todos los módulos).
+
 ## 5. Riesgos
 
 | Riesgo | Mitigación |

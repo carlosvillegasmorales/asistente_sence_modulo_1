@@ -1,5 +1,27 @@
 # Changelog
 
+## M1-v1.42.0 (2026-11-30)
+
+**Módulo 1 «Núcleo del Ecosistema», Fase 6: tablero, avisos y encuesta** (Arquitectura, sección 10). Versión `2026113010`, con
+una tabla nueva: `local_chatbot_nucleo_encuesta` (percepción de utilidad del asistente; `upgrade.php` crea las tablas del Núcleo
+que falten, definidas una sola vez en `db/upgradelib.php`).
+
+- **Tablero** (`tablero_nucleo.php?courseid=ID`, interruptor `tableronucleo`, `classes/tablero_nucleo.php` con el patrón
+  `facts()` de los Módulos 2 y 3):
+  - «Mi avance»: próximo paso, pendientes, avance por pestaña y etapa, nivel y alertas por dimensión, quizzes por criterio,
+    proyecto (puntaje, nivel de integración y criterios) y metas del PDP;
+  - «Programa» (`viewanalytics`, sin nombres): finalización por pestaña, niveles y alertas por dimensión, errores en quizzes por
+    criterio, calidad de los proyectos por criterio y nivel de integración, metas propuestas, aceptadas, completadas,
+    descartadas, en espera y por articulación;
+  - «Calidad del agente» (`managekb`): ajustes pedidos por producto, marcas REVISAR confirmadas o corregidas, propuestas de
+    articulación por estado y percepción de utilidad (promedio, distribución y comentarios sin nombres).
+- **Encuesta de utilidad**: una pregunta (escala de 1 a 5) y un comentario opcional, en la pestaña 6 con el módulo cerrado.
+- **Avisos de pendientes** (tarea `send_nucleo_notices`, cada hora; proveedor `avisonucleo`; interruptor `avisosnucleo`): datos
+  con la marca REVISAR, versión revisada recomendada (criterio inicial en el proyecto), PDP sin validar, propuestas de
+  articulación, encuesta y proceso detenido. Los dos de plazo (`nucleoplazodetenido`, `nucleoplazopdp`, 7 días) se repiten.
+- Enlace «Ver mi avance» al pie de cada pestaña. Guía de instalación y de prueba: `docs/GUIA_INSTALAR_NUCLEO.md`.
+- **Verificador** `verificar_nucleo_fase6.php` (28 casos); `verificar_esquema_nucleo.php` comprueba las once tablas.
+
 ## M1-v1.41.1 (2026-11-30)
 
 **Núcleo: ajustes tras la prueba de la articulación con la IA real.** Versión `2026113009`, sin cambios en la base.

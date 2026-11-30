@@ -264,5 +264,20 @@ function local_chatbot_nucleo_tablas(): array {
     $t->add_index('courseid', XMLDB_INDEX_NOTUNIQUE, ['courseid']);
     $tablas[] = $t;
 
+    // Tablero (Fase 6, v1.42.0): percepcion de utilidad del asistente al cerrar el modulo (calidad del agente).
+    $t = new xmldb_table('local_chatbot_nucleo_encuesta');
+    $t->setComment('Modulo 1 Nucleo: percepcion de utilidad del asistente al cerrar el modulo, para el tablero (calidad del '
+        . 'agente); una por persona y curso');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('utilidad', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0')->setComment('1 (nada util) a 5 (muy util)');
+    $t->add_field('comentario', XMLDB_TYPE_TEXT)->setComment('Comentario opcional');
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('userid_courseid', XMLDB_INDEX_UNIQUE, ['userid', 'courseid']);
+    $t->add_index('courseid', XMLDB_INDEX_NOTUNIQUE, ['courseid']);
+    $tablas[] = $t;
+
     return $tablas;
 }

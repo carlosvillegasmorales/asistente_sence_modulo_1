@@ -279,6 +279,11 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   unidades, **generado** por `tools/libreria/generar_unidades_nucleo.py`); páginas `uXeY` (`nucleo::stage_type()`) con
   `nucleo_asistente::task_of()`, `unit_text()`, `stage_open()` y `stage_warnings()`. El quiz (etapa 4) no existe todavía: una
   unidad se completa al responderlo, así que en pantalla solo se trabaja la unidad 1. Verificador `verificar_nucleo_fase2.php`.
+  Desde v1.42.0 (Fase 6): `tablero_nucleo` (+ `tablero_nucleo.php?courseid=ID&vista=mio|programa|agente`) con el patrón
+  `facts()` → `program()`, `agent()`, `notices()`; avisos por la tarea `send_nucleo_notices` (proveedor `avisonucleo`, plazos
+  `nucleoplazodetenido` y `nucleoplazopdp`); encuesta de utilidad en la tabla 11 `local_chatbot_nucleo_encuesta` (paso
+  2026113010 de `upgrade.php`). Interruptores `tableronucleo` y `avisosnucleo`. Guía: `docs/GUIA_INSTALAR_NUCLEO.md`.
+  Verificador `verificar_nucleo_fase6.php`.
   Desde v1.41.0 (Fase 5, pestaña 6): `nucleo_articulacion` lee los resultados de la persona en los Módulos 2 y 3 (`collect()`,
   en cualquier curso), los asocia a las dimensiones y aplica las reglas del documento 5, §6.2 en funciones puras (`dims_*`,
   `effects()`); `scan()` corre al abrir la pestaña 6 y registra cada resultado en `nucleo_resultado` con su huella. Página

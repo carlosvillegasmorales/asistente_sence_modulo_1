@@ -110,6 +110,8 @@ class ux {
         'produccionm3' => 1,    // Modulo 3: produccion de los materiales de la continuidad (P1 a P4) con busqueda web, Editar y Aceptar (v1.34.0).
         // Modulo 1 «Nucleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras» (docs/PLAN_MODULO1_NUEVO.md).
         'nucleo' => 0,          // Modulo 1 Nucleo: seis pestanas del asistente en los cursos de «nucleocursos» (v1.36.1). Apagado por defecto: en construccion; se enciende en cada servidor (cli/configurar_nucleo.php --encender).
+        'tableronucleo' => 1,   // Modulo 1 Nucleo: tablero «Mi avance», «Programa» y «Calidad del agente», con la encuesta de utilidad (v1.42.0).
+        'avisosnucleo' => 1,    // Modulo 1 Nucleo: avisos de pendientes por las notificaciones de Moodle (v1.42.0). Solo en cursos del Nucleo activos.
     ];
 
     /**

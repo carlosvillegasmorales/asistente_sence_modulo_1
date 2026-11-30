@@ -1082,5 +1082,18 @@ function xmldb_local_chatbot_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113000, 'local', 'chatbot');
     }
 
+    if ($oldversion < 2026113010) {
+        // Modulo 1 «Nucleo», Fase 6 (tablero): tabla de la encuesta de utilidad del asistente al cerrar el modulo. Se crean las
+        // tablas del Nucleo que falten (definidas una sola vez en db/upgradelib.php).
+        require_once(__DIR__ . '/upgradelib.php');
+        foreach (local_chatbot_nucleo_tablas() as $table) {
+            if (!$dbman->table_exists($table)) {
+                $dbman->create_table($table);
+            }
+        }
+
+        upgrade_plugin_savepoint(true, 2026113010, 'local', 'chatbot');
+    }
+
     return true;
 }

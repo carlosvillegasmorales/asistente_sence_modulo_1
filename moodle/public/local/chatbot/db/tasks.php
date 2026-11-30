@@ -51,4 +51,15 @@ $tasks = [
         'dayofweek' => '*',
         'month' => '*',
     ],
+    [
+        // Avisos de pendientes del Modulo 1 «Nucleo»: cada hora; cada aviso se envia una vez («PDP sin validar» y «Proceso
+        // detenido» se repiten cada tantos dias como su plazo).
+        'classname' => 'local_chatbot\task\send_nucleo_notices',
+        'blocking' => 0,
+        'minute' => '50',
+        'hour' => '*',
+        'day' => '*',
+        'dayofweek' => '*',
+        'month' => '*',
+    ],
 ];
