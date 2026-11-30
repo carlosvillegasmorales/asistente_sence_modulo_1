@@ -55,7 +55,8 @@ proveedor de IA, las claves de los servidores, las personas y su avance.
 | 5. PDP y apoyos | Evidencia por dimensión, prioridades, metas, espera, apoyo de cada meta, plazo y validación | Metas, microcápsulas, casos breves, desafíos y su realimentación |
 | 6. Articulación | Resultados de los Módulos 2 y 3, dimensiones y reglas de actualización | Propuesta de actualización y próximo paso en la suite |
 
-El **tablero** sigue la «Propuesta de dashboard del Módulo 1» del cliente (`tablero_nucleo.php?courseid=ID`, enlace «Ver mi
+El **tablero** usa el mismo panel de los Módulos 2 y 3 (tarjetas de indicadores, barras con su valor y «Descargar PDF») y sigue la
+«Propuesta de dashboard del Módulo 1» del cliente (`tablero_nucleo.php?courseid=ID`, enlace «Ver mi
 avance» al pie de cada pestaña): vista individual (la persona, con sus avisos), vista acumulada (capacidad `viewanalytics`, sin
 nombres, con filtros de organismo ejecutor —el campo institución del perfil de Moodle—, cohorte —grupos del curso—, sector,
 modalidad y período; con un filtro que deja menos de cinco personas no se muestra nada) y calidad del agente (capacidad
@@ -86,7 +87,9 @@ Quien ignora restricciones (administración, profesorado con edición) ve el cur
    respuesta correcta y la realimentación de cada alternativa; el primer intento completa la unidad y abre la siguiente;
    «Responder de nuevo» no cambia el resultado del primer intento; «Descargar en formato GIFT» baja el archivo.
 4. Pestañas 4 a 6: se abren en orden (quiz de las cuatro unidades → proyecto realimentado → PDP validado).
-5. Pedir un ajuste en una página, confirmar y corregir una marca REVISAR, y comprobar que el tablero lo cuenta.
+5. Pedir un ajuste en una página, confirmar y corregir una marca REVISAR, y comprobar que el tablero lo cuenta. Editar una página
+   con «Editar» (editor de Moodle) y guardar; escribir «Mi análisis» con formato (negrita, lista) y ver que se muestra igual al
+   lado de la propuesta.
 6. Responder la pregunta de una microcápsula (la respuesta y la realimentación se ven al responder) y la encuesta al validar
    el PDP; con una cuenta de gestión, revisar un proyecto de la muestra en «Calidad del agente».
 

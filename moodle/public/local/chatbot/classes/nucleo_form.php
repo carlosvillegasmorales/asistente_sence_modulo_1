@@ -390,6 +390,20 @@ class nucleo_form {
     }
 
     /**
+     * Una seccion editable de la persona para mostrarla: la guardada con el editor de Moodle va como HTML; un texto antiguo,
+     * con sus saltos de linea.
+     *
+     * @param string $texto
+     * @return string
+     */
+    public static function user_text(string $texto): string {
+        if (strpos($texto, '<') !== false) {
+            return format_text($texto, FORMAT_HTML, ['noclean' => false]);
+        }
+        return nl2br(s($texto));
+    }
+
+    /**
      * El quiz de una unidad para responder (documento 2.9, seccion 5): diez items con sus cuatro alternativas.
      *
      * @param array $items De nucleo_quiz::items().

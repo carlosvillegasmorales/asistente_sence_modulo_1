@@ -1,5 +1,24 @@
 # Changelog
 
+## M1-v1.45.0 (2026-11-30)
+
+**Núcleo a la par de los Módulos 2 y 3, como piden los documentos del cliente.** Versión `2026113015`, sin cambios en la base.
+
+- **Tablero con el mismo panel de los Módulos 2 y 3** (documento 9: «usa el mismo panel y las mismas tres vistas»): encabezado con
+  el curso y la fecha, «Descargar PDF» (interruptor `pdfm2`), pestañas de vistas, tarjetas de indicadores (avance, ruta base,
+  proyecto y PDP en «Mi avance»; personas, tasas de inicio y cierre y puntaje en la acumulada; índice de calidad, ajustes,
+  marcas corregidas y calibración en la del agente), barras con el valor escrito junto a su tabla, avisos y alertas con ícono y
+  estados vacíos. Los cálculos no cambian. El avance de la ruta base contaba el quiz confirmado como cuarta etapa («4/3»).
+- **Secciones editables con el mismo mecanismo de los Módulos 2 y 3** (Especificación TI, §7.2): «Mi análisis», «Mi respuesta»,
+  la entrega del desafío y el comentario del diagnóstico se escriben con el editor de Moodle; lo guardado antes, sin formato,
+  conserva sus saltos de línea.
+- **Productos editables** (Arquitectura: la persona los «revise, edite o pida ajustes»): botón «Editar» en la bienvenida, la
+  síntesis del diagnóstico, la lectura, el caso, la propuesta de solución y los apoyos del PDP, con el editor de Moodle. No se
+  editan las páginas que arma la plataforma (quiz, realimentación del proyecto, PDP, articulación) ni la realimentación del
+  desafío. Editar el caso avisa en la propuesta, como antes.
+- **«Mi análisis» llega al pedido de la propuesta de solución** (Especificación TI, flujo 3), con la instrucción de no calificarlo.
+- Verificador nuevo `cli/verificar_nucleo_paridad.php`.
+
 ## M1-v1.44.0 (2026-11-30)
 
 **Núcleo: quiz formativo de cada unidad (pestaña 3, etapa 4).** Opción A de la Especificación TI, §7.1 (la que recomienda el

@@ -1085,7 +1085,9 @@ class tablero_nucleo {
             if (isset($d[(int) $r->userid])) {
                 $ctx = (array) json_decode((string) $r->contexto, true);
                 $d[(int) $r->userid]['paginas'][] = ['id' => (int) $r->id, 'tipo' => $r->tipo, 'estado' => $r->estado,
-                    'generacion' => $r->generacion, 'respuesta' => trim((string) $r->respuesta), 'revisar' => (int) $r->revisar,
+                    // Texto plano: la seccion editable se guarda con el editor (HTML); vacia si no tiene texto.
+                    'generacion' => $r->generacion, 'respuesta' => nucleo_asistente::plain_text((string) $r->respuesta),
+                    'revisar' => (int) $r->revisar,
                     'revisar_ok' => (int) $r->revisar_ok, 'revisar_mod' => (int) $r->revisar_mod, 'timeaccepted' => (int) $r->timeaccepted,
                     'contexto' => array_intersect_key($ctx, ['correcta' => 1, 'logro' => 1])];
                 $toca($d, (int) $r->userid, (int) $r->timemodified);

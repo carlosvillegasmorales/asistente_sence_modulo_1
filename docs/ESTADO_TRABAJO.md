@@ -1,5 +1,13 @@
 # Estado del trabajo — actualizado 30-11-2026
 
+> **30-11 (3) → Núcleo encendido en el curso 10 del cliente y `M1-v1.45.0` (a la par de los Módulos 2 y 3).** En el VPS del
+> cliente (con su autorización, dada por el usuario): librería del ámbito `nucleo` cargada (18 documentos), botones al final de
+> las seis pestañas, chat flotante oculto, pestaña 6 enlazada a los cursos 4 (Módulo 2) y 5 (Módulo 3) e interruptor `nucleo`
+> encendido; respaldo en `/root/respaldos_plugin/*-antes-encender-nucleo/`. La v1.45.0 trae lo que piden los documentos y faltaba:
+> el tablero con el mismo panel de los Módulos 2 y 3 (con PDF), las secciones editables y los productos con el editor de Moodle y
+> «Mi análisis» en el pedido de la propuesta. Lo que tienen los Módulos 2 y 3 pero los documentos del Núcleo no piden (Word de
+> cada página, botón flotante del tablero, «Panorama integral» con la ficha del Núcleo) queda para cuando el cliente lo pida.
+
 > **30-11 (2) → `M1-v1.44.0` (versión `2026113014`, sin cambios de tablas): quiz formativo de cada unidad** (pestaña 3, etapa 4),
 > opción A de la Especificación TI §7.1, que es una decisión para TI y no esperaba al cliente. Quiz interactivo de diez ítems por
 > persona, con realimentación inmediata por alternativa; el primer intento completa la unidad y alimenta el PDP; GIFT opcional;

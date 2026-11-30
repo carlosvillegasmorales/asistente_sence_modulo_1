@@ -52,7 +52,9 @@ $url = static function(string $v, array $mas = []) use ($courseid): moodle_url {
     return new moodle_url('/local/chatbot/tablero_nucleo.php', ['courseid' => $courseid, 'vista' => $v] + $mas);
 };
 $PAGE->set_url($url($vista));
-$PAGE->set_pagelayout('incourse');
+// El mismo panel de los tableros de los Modulos 2 y 3 (documento 9: «usa el mismo panel y las mismas tres vistas»).
+$PAGE->set_pagelayout('report');
+$PAGE->add_body_class('local-chatbot-dash-page');
 $PAGE->set_title(get_string('nc_tablero', 'local_chatbot'));
 $PAGE->set_heading(format_string($course->fullname));
 
@@ -75,11 +77,14 @@ if (!nucleo::active($courseid) || !\local_chatbot\ux::on('tableronucleo')) {
     exit;
 }
 
+/** @var string Serie de las barras (la misma de los tableros de los Modulos 2 y 3). */
+const NCD_SERIE = '#2a78d6';
+
 $tab = static function(array $cabecera, array $filas): string {
     if (!$filas) {
-        return '<p class="small text-muted">' . get_string('nc_tablero_sin_datos_aun', 'local_chatbot') . '</p>';
+        return '<p class="m1-card-help mb-0">' . get_string('nc_tablero_sin_datos_aun', 'local_chatbot') . '</p>';
     }
-    $html = '<div class="table-responsive"><table class="table table-sm table-bordered small align-top"><thead class="table-light"><tr>';
+    $html = '<div style="overflow-x: auto;"><table class="m1-table"><thead><tr>';
     foreach ($cabecera as $c) {
         $html .= '<th scope="col">' . $c . '</th>';
     }
@@ -89,6 +94,25 @@ $tab = static function(array $cabecera, array $filas): string {
     }
     return $html . '</tbody></table></div>';
 };
+// Piezas del panel: tarjeta de indicador, barra con el valor escrito y estado vacio (como en tablero_m3.php).
+$kpi = static function(string $etiqueta, string $valor, string $sub = ''): string {
+    return '<div class="m1-kpi"><div class="m1-kpi-top"><span class="m1-kpi-label">' . s($etiqueta) . '</span></div>'
+        . '<div class="m1-kpi-value">' . $valor . '</div>' . ($sub !== '' ? '<div class="m1-kpi-sub">' . s($sub) . '</div>' : '') . '</div>';
+};
+$bar = static function(string $etiqueta, ?float $valor, float $maximo, string $texto): string {
+    $ancho = $valor !== null && $maximo > 0 ? max(0, min(100, $valor * 100 / $maximo)) : 0;
+    $tip = s($etiqueta . ': ' . $texto);
+    return '<div class="m1-bar-row"><span class="m1-bar-label">' . s($etiqueta) . '</span><span class="m1-bar-lane m2d-lane">'
+        . '<span class="m2d-track">' . ($ancho > 0 ? '<span class="m2d-bar" style="width:' . round($ancho, 1) . '%;background:' . NCD_SERIE
+        . '" tabindex="0" role="img" aria-label="' . $tip . '" data-tip="' . $tip . '"></span>' : '') . '</span>'
+        . '<span class="m1-bar-value m2d-value">' . s($texto) . '</span></span></div>';
+};
+$vacio = static function(string $texto): string {
+    return '<div class="m1-empty"><div><div class="m1-empty-title">' . s(get_string('dash_empty_title', 'local_chatbot'))
+        . '</div><div class="m1-empty-hint">' . s($texto) . '</div></div></div>';
+};
+// Las secciones son tarjetas dentro de la grilla del panel: $h3 cierra la anterior y abre la siguiente; $fin cierra todo.
+$panel = ['grilla' => false, 'tarjeta' => false];
 $p100 = static function(?int $p): string {
     return $p === null ? '—' : $p . ' %';
 };
@@ -107,22 +131,54 @@ $opcion = static function(string $campo, string $v): string {
 $g = static function(string $clave, $a = null): string {
     return get_string($clave, 'local_chatbot', $a);
 };
-$h3 = static function(string $txt): string {
-    return '<h3 class="h5 mt-4">' . $txt . '</h3>';
+$h3 = static function(string $txt, string $ayuda = '') use (&$panel): string {
+    $html = $panel['grilla'] ? '' : '<div class="m1-grid">';
+    $html .= $panel['tarjeta'] ? '</section>' : '';
+    $panel['grilla'] = $panel['tarjeta'] = true;
+    return $html . '<section class="m1-card m1-span-12"><h2 class="m1-card-title">' . $txt . '</h2>'
+        . ($ayuda !== '' ? '<p class="m1-card-help">' . $ayuda . '</p>' : '');
+};
+$fin = static function() use (&$panel): string {
+    $html = ($panel['tarjeta'] ? '</section>' : '') . ($panel['grilla'] ? '</div>' : '') . '</div>';
+    $panel['grilla'] = $panel['tarjeta'] = false;
+    return $html;
 };
 
 echo '<div class="chatbot-backtocourse"><a class="chatbot-backbtn" href="' . (new moodle_url('/local/chatbot/nucleo.php',
     ['courseid' => $courseid]))->out() . '"><span class="chatbot-backbtn-arrow" aria-hidden="true">←</span>'
     . $g('nc_tablero_volver') . '</a></div>';
-echo $OUTPUT->heading($g('nc_tablero'), 2);
-echo '<ul class="nav nav-tabs mb-3">';
-foreach (['mio' => true, 'programa' => $programa, 'agente' => $agente] as $v => $ok) {
-    if ($ok) {
-        echo '<li class="nav-item"><a class="nav-link' . ($v === $vista ? ' active' : '') . '" href="' . $url($v)->out() . '">'
-            . $g('nc_tablero_' . $v) . '</a></li>';
-    }
+// Encabezado del panel: titulo, vista, privacidad, fecha y curso.
+echo '<div class="m1-dash m2d"><header class="m1-dash-head"><div class="m1-dash-titleblock"><h1 class="m1-dash-title">'
+    . s($g('nc_tablero')) . '</h1><p class="m1-dash-subtitle">' . s($g('nc_tablero_sub_' . $vista)) . '</p><div class="m1-dash-meta">'
+    . '<span class="m1-badge">' . s($g('nc_tablero_privacidad_' . $vista)) . '</span><span class="m1-dash-updated">'
+    . s(get_string('dash_updated', 'local_chatbot', userdate(time(), get_string('strftimedatetimeshort', 'langconfig'))))
+    . '</span></div></div><div class="m1-dash-course"><span class="m1-dash-course-label">' . s(get_string('analytics_course', 'local_chatbot'))
+    . '</span><h2 class="m1-dash-course-name">' . format_string($course->fullname) . '</h2></div></header>';
+if (\local_chatbot\ux::on('pdfm2')) {
+    echo '<div class="m2d-tools"><button type="button" class="m1-export m1-export-pdf m2d-pdf" id="m2d-pdf" data-name="'
+        . s('Tablero_Modulo1_' . $vista . '_' . date('Y-m-d')) . '" data-wait="' . s(get_string('m2dash_pdf_wait', 'local_chatbot'))
+        . '" data-html2canvas="' . (new moodle_url('/local/chatbot/js/vendor/html2canvas.min.js'))->out() . '" data-jspdf="'
+        . (new moodle_url('/local/chatbot/js/vendor/jspdf.umd.min.js'))->out() . '">' . s(get_string('m2dash_pdf', 'local_chatbot'))
+        . '</button><span class="m2d-tools-help">' . s($g('nc_tablero_pdf_ayuda')) . '</span></div>';
 }
-echo '</ul>';
+$vistas = array_keys(array_filter(['mio' => true, 'programa' => $programa, 'agente' => $agente]));
+if (count($vistas) > 1) {
+    echo '<nav class="m2d-tabs" aria-label="' . s($g('nc_tablero_vistas')) . '">';
+    foreach ($vistas as $v) {
+        echo '<a class="m2d-tab' . ($v === $vista ? ' is-active' : '') . '" href="' . $url($v)->out() . '"'
+            . ($v === $vista ? ' aria-current="page"' : '') . '>' . s($g('nc_tablero_' . $v)) . '</a>';
+    }
+    echo '</nav>';
+}
+// Cierre de la pagina: tarjetas, grilla y panel, y el script del PDF.
+$pie = static function() use ($fin, $OUTPUT): void {
+    echo $fin();
+    if (\local_chatbot\ux::on('pdfm2')) {
+        echo '<script src="' . (new moodle_url('/local/chatbot/js/pdf_tablero.js', ['v' => (string) get_config('local_chatbot', 'version')]))->out()
+            . '"></script>';
+    }
+    echo $OUTPUT->footer();
+};
 
 if ($vista === 'mio') {
     // ---------------------------------------------------------------------------------------------------------------------
@@ -130,19 +186,46 @@ if ($vista === 'mio') {
     // ---------------------------------------------------------------------------------------------------------------------
     $h = T::load_facts($courseid, [(int) $USER->id])[(int) $USER->id] ?? null;
     if (!$h) {
-        echo $OUTPUT->notification($g('nc_tablero_sin_datos'), 'info');
-        echo $OUTPUT->footer();
+        echo '<section class="m1-card">' . $vacio($g('nc_tablero_sin_datos')) . '<p class="m2d-actions"><a class="btn btn-primary" href="'
+            . (new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $courseid]))->out() . '">' . $g('nc_tablero_volver')
+            . '</a></p></section>';
+        $pie();
         exit;
     }
+    // Avisos (seccion 4), como en los Modulos 2 y 3: icono, aviso y sugerencia.
     $avisos = T::notices($h, time(), T::plazos());
-    if ($avisos) {
-        echo '<div class="alert alert-warning"><strong>' . $g('nc_tablero_avisos') . '</strong><ul class="mb-0">';
+    echo '<section class="m1-card m2d-section" aria-labelledby="ncd-avisos"><h2 class="m1-card-title" id="ncd-avisos">'
+        . s($g('nc_tablero_avisos')) . '</h2><p class="m1-card-help">' . s($g('nc_tablero_avisos_ayuda')) . '</p>';
+    if (!$avisos) {
+        echo '<p class="m2d-ok"><span class="m2d-chip m2d-bueno">' . s($g('nc_tablero_avisos_ninguno')) . '</span></p>';
+    } else {
+        echo '<ul class="m2d-avisos">';
         foreach ($avisos as $a) {
-            echo '<li>' . s(T::notice_text($a)) . '</li>';
+            $grave = in_array($a['tipo'], ['quiz', 'inicial'], true);
+            echo '<li class="m2d-aviso ' . ($grave ? 'm2d-aviso-critico' : 'm2d-aviso-advertencia') . '"><span class="m2d-aviso-icon" '
+                . 'aria-hidden="true">' . ($grave ? '❌' : '⚠') . '</span><div><span class="m2d-aviso-detalle">' . s(T::notice_text($a))
+                . '</span></div></li>';
         }
-        echo '</ul></div>';
+        echo '</ul>';
     }
-    echo '<p>' . $g('nc_tablero_siguiente') . ' <strong>' . s(ruta_nucleo::next_text($h['siguiente'])) . '</strong></p>';
+    echo '<p class="mb-0 mt-2">' . $g('nc_tablero_siguiente') . ' <strong>' . s(ruta_nucleo::next_text($h['siguiente'])) . '</strong></p>'
+        . '</section>';
+
+    // Indicadores principales.
+    $hechas = count(array_filter([1, 2, 3, 4, 5], static function($n) use ($h) {
+        return !empty($h['pasos'][$n]);
+    }));
+    $vigentes = array_filter($h['metas'], static function($m) {
+        return !in_array($m['estado'], [nucleo_pdp::ESPERA, nucleo_pdp::DESCARTADA], true);
+    });
+    echo '<div class="m1-kpis">'
+        . $kpi($g('nc_tk_avance'), s($g('nc_tk_avance_val', $hechas)), $h['cerrado'] ? $g('nc_tk_cerrado') : $g('nc_tk_avance_sub'))
+        . $kpi($g('nc_tk_ruta'), s($g('nc_tk_ruta_val', count($h['unidades']))), $g('nc_tk_ruta_sub'))
+        . $kpi($g('nc_tk_proyecto'), $h['proyecto']['evaluado'] ? s($h['proyecto']['total'] . ' / 28') : '—',
+            $h['proyecto']['evaluado'] ? (string) $h['proyecto']['banda'] : $g('nc_tk_proyecto_sin'))
+        . $kpi($g('nc_tk_pdp'), $h['pdp']['estado'] !== '' ? s($g('nc_tk_pdp_val', count($vigentes))) : '—',
+            $g('nc_tk_pdp_' . ($h['pdp']['validado'] ? 'validado' : ($h['pdp']['estado'] !== '' ? 'propuesta' : 'sin'))))
+        . '</div>';
 
     // A. Avance y tiempo por pestana, comparado con el calendario de la bienvenida.
     echo $h3($g('nc_tablero_a'));
@@ -154,7 +237,9 @@ if ($vista === 'mio') {
         if ($n === 3) {
             $partes = [];
             for ($u = 1; $u <= nucleo::UNIDADES; $u++) {
-                $partes[] = get_string('nc_unit', 'local_chatbot', $u) . ': ' . count(array_unique($h['etapas'][$u] ?? [])) . '/3'
+                // Etapas 1 a 3 confirmadas; la 4 (el quiz) se informa aparte.
+                $partes[] = get_string('nc_unit', 'local_chatbot', $u) . ': '
+                    . count(array_intersect([1, 2, 3], array_map('intval', $h['etapas'][$u] ?? []))) . '/3'
                     . (in_array($u, $h['unidades'], true) ? ' + quiz' : '');
             }
             $detalle = implode(' · ', $partes);
@@ -243,8 +328,9 @@ if ($vista === 'mio') {
     $todos = array_values(T::load_facts($courseid));
     $organismos = array_values(array_unique(array_filter(array_column($todos, 'organismo'))));
     sort($organismos);
-    echo '<form method="get" action="' . $url('programa')->out_omit_querystring() . '" class="row g-2 align-items-end mb-3">'
-        . '<input type="hidden" name="courseid" value="' . $courseid . '"><input type="hidden" name="vista" value="programa">';
+    echo '<section class="m1-card m2d-section"><form method="get" action="' . $url('programa')->out_omit_querystring()
+        . '" class="row g-2 align-items-end mb-0"><input type="hidden" name="courseid" value="' . $courseid
+        . '"><input type="hidden" name="vista" value="programa">';
     $select = static function(string $nombre, string $rotulo, array $ops, $actual) {
         $html = '<div class="col-sm-6 col-md-auto"><label class="form-label small mb-0" for="f_' . $nombre . '">' . $rotulo . '</label>'
             . '<select class="form-select form-select-sm" id="f_' . $nombre . '" name="' . $nombre . '"><option value="">'
@@ -267,26 +353,34 @@ if ($vista === 'mio') {
         $periodos[$p] = $g('nc_tablero_periodo_' . $p);
     }
     echo $select('periodo', $g('nc_tablero_f_periodo'), $periodos, $filtros['periodo'] === 'todo' ? '' : $filtros['periodo']);
-    echo '<div class="col-auto"><button class="btn btn-sm btn-primary" type="submit">' . $g('nc_tablero_filtrar') . '</button></div></form>';
+    echo '<div class="col-auto"><button class="btn btn-sm btn-primary" type="submit">' . $g('nc_tablero_filtrar') . '</button></div></form>'
+        . '<p class="m1-card-help mt-2 mb-0">' . $g('nc_tablero_anonimo') . '</p></section>';
 
     $f = $filtros + ['desde' => T::period_start($filtros['periodo'], time())];
     $hechos = T::filter($todos, $f);
-    echo '<p class="small text-muted">' . $g('nc_tablero_anonimo') . '</p>';
     if (!T::visible(count($hechos), $f)) {
-        echo $OUTPUT->notification($g('nc_tablero_minimo', T::MINIMO), 'info');
-        echo $OUTPUT->footer();
+        echo '<section class="m1-card">' . $vacio($g('nc_tablero_minimo', T::MINIMO)) . '</section>';
+        $pie();
         exit;
     }
     $filtrado = $f['grupo'] || $f['organismo'] !== '' || $f['sector'] !== '' || $f['modalidad'] !== '' || $f['desde'];
     $p = T::program($hechos, $filtrado ? count($hechos) : count(\local_chatbot\tablero_m2::enrolled($courseid)));
-    echo '<p>' . $g('nc_tablero_personas', (object) ['n' => $p['personas'], 'inscritos' => $p['inscritos']]) . '</p>';
 
-    // A. Uso y avance.
-    echo $h3($g('nc_tablero_a'));
-    echo '<p class="small">' . $g('nc_tablero_tasas', (object) ['inicio' => $p100($p['a']['tasa_inicio']),
-        'cierre' => $p100($p['a']['tasa_cierre'])]) . '</p>';
+    // Indicadores principales.
+    echo '<div class="m1-kpis">'
+        . $kpi($g('nc_tk_personas'), s($p['personas'] . ' / ' . $p['inscritos']), $g('nc_tk_personas_sub'))
+        . $kpi($g('nc_tk_inicio'), s($p100($p['a']['tasa_inicio'])), $g('nc_tk_inicio_sub'))
+        . $kpi($g('nc_tk_cierre'), s($p100($p['a']['tasa_cierre'])), $g('nc_tk_cierre_sub'))
+        . $kpi($g('nc_tk_puntaje'), $p['d']['promedio'] !== null ? s($num($p['d']['promedio']) . ' / 28') : '—',
+            $g('nc_tk_puntaje_sub', $p['d']['proyectos']))
+        . '</div>';
+
+    // A. Uso y avance: barra por pestana (personas que la completan ÷ personas que la inician) y la tabla equivalente.
+    echo $h3($g('nc_tablero_a'), $g('nc_tablero_tasas', (object) ['inicio' => $p100($p['a']['tasa_inicio']),
+        'cierre' => $p100($p['a']['tasa_cierre'])]));
     $filas = [];
     foreach ($p['a']['avance'] as $n => $x) {
+        echo $bar($g('nc_tab' . $n), $x['pct'] === null ? null : (float) $x['pct'], 100, $p100($x['pct']));
         $filas[] = [s($g('nc_tab' . $n)), $x['inician'], $x['completan'], $p100($x['pct']), $num($p['a']['tiempos'][$n]['mediana'])];
     }
     echo $tab([$g('nc_tablero_pestana'), $g('nc_tablero_inician'), $g('nc_tablero_completan'), '%', $g('nc_tablero_mediana_dias')], $filas);
@@ -316,10 +410,12 @@ if ($vista === 'mio') {
     echo '<p class="small">' . $g('nc_tablero_revision_diag', $p100($p['b']['revision'])) . '</p>';
 
     // C. Ruta formativa base.
-    echo $h3($g('nc_tablero_c_programa'));
+    echo $h3($g('nc_tablero_c_programa'), $g('nc_tablero_c_ayuda'));
     $filas = [];
     foreach ($p['c']['quiz'] as $c => $x) {
-        $filas[] = [s($c), $p100(T::pct($x['correctas'], $x['items'])), $p100(T::pct($x['brecha'], $x['respondieron'])), $x['respondieron']];
+        $pc = T::pct($x['correctas'], $x['items']);
+        echo $bar($g('nc_quiz_col_criterio') . ' ' . $c, $pc === null ? null : (float) $pc, 100, $p100($pc));
+        $filas[] = [s($c), $p100($pc), $p100(T::pct($x['brecha'], $x['respondieron'])), $x['respondieron']];
     }
     echo $tab([$g('nc_criterios'), $g('nc_tablero_correctas'), $g('nc_tablero_con_brecha'), $g('nc_tablero_respondieron')], $filas);
     // Errores recurrentes por item (propuesta de dashboard, grupo C), por unidad y posicion.
@@ -418,12 +514,12 @@ if ($vista === 'mio') {
     if ($revisar) {
         $pr = $DB->get_record('local_chatbot_nucleo_proyecto', ['id' => $revisar, 'courseid' => $courseid, 'estado' => nucleo::EVALUADO]);
         if (!$pr) {
-            echo $OUTPUT->notification($g('nc_tablero_revision_falta'), 'warning');
+            echo '<section class="m1-card">' . $vacio($g('nc_tablero_revision_falta')) . '</section>';
         } else {
             // Revision a ciegas: la persona del equipo no ve los niveles del asistente ni el nombre de la persona.
             echo '<p><a class="btn btn-sm btn-outline-secondary" href="' . $url('agente')->out() . '">← ' . $g('nc_tablero_agente') . '</a></p>'
-                . '<h3 class="h5">' . $g('nc_tablero_revisar_titulo', (int) $pr->id) . '</h3><p class="small text-muted">'
-                . $g('nc_tablero_revisar_ayuda') . '</p><div class="card card-body bg-light small mb-3" style="white-space: pre-wrap;">'
+                . $h3($g('nc_tablero_revisar_titulo', (int) $pr->id), $g('nc_tablero_revisar_ayuda'))
+                . '<div class="card card-body bg-light small mb-3" style="white-space: pre-wrap;">'
                 . s(nucleo_proyecto::to_text((array) json_decode((string) $pr->datos, true))) . '</div>';
             echo '<form method="post" action="' . $url('agente')->out(false) . '"><input type="hidden" name="sesskey" value="' . sesskey()
                 . '"><input type="hidden" name="action" value="revision"><input type="hidden" name="proyecto" value="' . (int) $pr->id . '">';
@@ -441,14 +537,15 @@ if ($vista === 'mio') {
                 . 'class="form-control form-control-sm mb-2" rows="2" id="rev_com" name="comentario"></textarea><button class="btn btn-primary" '
                 . 'type="submit">' . $g('nc_tablero_revisar_guardar') . '</button></form>';
         }
-        echo $OUTPUT->footer();
+        $pie();
         exit;
     }
 
     $ahora = time();
     $periodo = $filtros['periodo'];
     $desde = T::period_start($periodo, $ahora);
-    echo '<form method="get" action="' . $url('agente')->out_omit_querystring() . '" class="row g-2 align-items-end mb-3"><input type="hidden" '
+    echo '<section class="m1-card m2d-section"><form method="get" action="' . $url('agente')->out_omit_querystring()
+        . '" class="row g-2 align-items-end mb-0"><input type="hidden" '
         . 'name="courseid" value="' . $courseid . '"><input type="hidden" name="vista" value="agente"><div class="col-auto"><label '
         . 'class="form-label small mb-0" for="f_periodo">' . $g('nc_tablero_f_periodo') . '</label><select class="form-select form-select-sm" '
         . 'id="f_periodo" name="periodo"><option value="todo">' . $g('nc_tablero_todos') . '</option>';
@@ -456,7 +553,7 @@ if ($vista === 'mio') {
         echo '<option value="' . $pp . '"' . ($periodo === $pp ? ' selected' : '') . '>' . $g('nc_tablero_periodo_' . $pp) . '</option>';
     }
     echo '</select></div><div class="col-auto"><button class="btn btn-sm btn-primary" type="submit">' . $g('nc_tablero_filtrar')
-        . '</button></div></form>';
+        . '</button></div></form><p class="m1-card-help mt-2 mb-0">' . $g('nc_tablero_anonimo') . '</p></section>';
     $hechos = array_values(array_filter(T::load_facts($courseid), static function($h) use ($desde) {
         return $desde === 0 || $h['actividad'] >= $desde;
     }));
@@ -465,24 +562,41 @@ if ($vista === 'mio') {
     if ($desde > 0) {
         $previo = T::survey_stats(T::surveys($courseid, $desde - ($ahora - $desde), $desde), 0)['indice'];
     }
-    echo '<p class="small text-muted">' . $g('nc_tablero_anonimo') . '</p>';
 
-    // Alertas (seccion 5).
+    // Alertas (seccion 5), como los avisos del panel: icono y texto.
     $alertas = T::alerts($a, $previo);
-    if ($alertas) {
-        echo '<div class="alert alert-danger"><strong>' . $g('nc_tablero_alertas') . '</strong><ul class="mb-0">';
+    echo '<section class="m1-card m2d-section" aria-labelledby="ncd-alertas"><h2 class="m1-card-title" id="ncd-alertas">'
+        . s($g('nc_tablero_alertas')) . '</h2>';
+    if (!$alertas) {
+        echo '<p class="m2d-ok"><span class="m2d-chip m2d-bueno">' . s($g('nc_tablero_alertas_ninguna')) . '</span></p>';
+    } else {
+        echo '<ul class="m2d-avisos">';
         foreach ($alertas as $al) {
             $x = $al['a'] + ['producto' => '', 'tipos' => []];
-            echo '<li>' . s(get_string('nc_tal_' . $al['tipo'], 'local_chatbot', (object) [
+            echo '<li class="m2d-aviso m2d-aviso-critico"><span class="m2d-aviso-icon" aria-hidden="true">❌</span><div>'
+                . '<span class="m2d-aviso-detalle">' . s(get_string('nc_tal_' . $al['tipo'], 'local_chatbot', (object) [
                 'indice' => $num($x['indice'] ?? null), 'previo' => $num($x['previo'] ?? null), 'n' => (int) ($x['n'] ?? 0),
                 'promedio' => $num($x['promedio'] ?? null), 'pct' => (int) ($x['pct'] ?? 0),
                 'producto' => $x['producto'] !== '' ? get_string('nc_tablero_producto_' . $x['producto'], 'local_chatbot') : '',
                 'tipos' => implode(', ', array_map(static function($t) {
                     return T::ERRORES[$t] ?? $t;
-                }, (array) $x['tipos']))])) . '</li>';
+                }, (array) $x['tipos']))])) . '</span></div></li>';
         }
-        echo '</ul></div>';
+        echo '</ul>';
     }
+    echo '</section>';
+
+    // Indicadores principales de la calidad del agente.
+    $solicitudes = array_sum(array_column($a['ajustes'], 'solicitudes'));
+    $publicadas = array_sum(array_column($a['marcas'], 'publicadas'));
+    $corregidas = array_sum(array_column($a['marcas'], 'corregidas'));
+    echo '<div class="m1-kpis">'
+        . $kpi($g('nc_tk_indice'), $a['encuesta']['indice'] !== null ? s($num($a['encuesta']['indice'])) : '—',
+            $g('nc_tk_indice_sub', $p100($a['encuesta']['tasa'])))
+        . $kpi($g('nc_tk_ajustes'), s((string) $solicitudes), $g('nc_tk_ajustes_sub'))
+        . $kpi($g('nc_tk_marcas'), s($p100(T::pct($corregidas, $publicadas))), $g('nc_tk_marcas_sub', $publicadas))
+        . $kpi($g('nc_tk_calibracion'), s($p100($a['calibracion']['pct'])), $g('nc_tk_calibracion_sub', $a['calibracion']['revisados']))
+        . '</div>';
 
     // G1. Solicitudes de ajuste por producto.
     echo $h3($g('nc_tablero_ajustes'));
@@ -554,4 +668,4 @@ if ($vista === 'mio') {
         echo '</ul>';
     }
 }
-echo $OUTPUT->footer();
+$pie();

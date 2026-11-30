@@ -231,6 +231,43 @@ class nucleo_asistente {
     }
 
     /**
+     * Si la persona puede editar el producto de la pagina con el editor de Moodle, como en los Modulos 2 y 3 (Arquitectura: los
+     * productos se publican «para que la persona facilitadora los revise, edite o pida ajustes»). No se editan las paginas que
+     * arma la plataforma desde un JSON (quiz, realimentacion del proyecto, PDP, articulacion) ni la realimentacion del desafio,
+     * que es el juicio del asistente sobre una entrega. Funcion pura.
+     *
+     * @param string $tipo
+     * @return bool
+     */
+    public static function editable(string $tipo): bool {
+        return self::task_of($tipo) !== null && !self::is_json($tipo) && $tipo !== 'desafiofb';
+    }
+
+    /**
+     * Texto plano de una seccion editable (guardada con el editor, en HTML, o como texto antiguo): para saber si esta vacia y
+     * para contarla en el tablero. Funcion pura.
+     *
+     * @param string $html
+     * @return string
+     */
+    public static function plain_text(string $html): string {
+        $texto = html_entity_decode(strip_tags(str_replace(['<br', '</p>', '</li>'], [' <br', ' </p>', ' </li>'], $html)),
+            ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', $texto));
+    }
+
+    /**
+     * La seccion editable lista para el asistente: texto con sus parrafos y listas, sin HTML, seudonimizado.
+     *
+     * @param string $respuesta
+     * @return string
+     */
+    public static function response_for_prompt(string $respuesta): string {
+        $texto = strpos($respuesta, '<') !== false ? html_to_text($respuesta, 0, false) : $respuesta;
+        return pseudonymizer::scrub(trim($texto));
+    }
+
+    /**
      * La unidad en texto para el pedido de una etapa: aprendizaje esperado y criterios fijos, nivel de la unidad y estado de
      * sus dimensiones (calculados por la plataforma). Funcion pura.
      *
@@ -355,6 +392,11 @@ class nucleo_asistente {
         if ($etapa === 3) {
             $datos[] = 'CASO VIGENTE DE LA PERSONA (etapa 2), cuyas tareas debe responder:';
             $datos[] = (string) ($c['caso'] ?? '');
+            if (trim((string) ($c['analisis'] ?? '')) !== '') {
+                $datos[] = 'ANÁLISIS DE LA PERSONA («Mi análisis»; la plataforma lo muestra al lado de su propuesta para que los '
+                    . 'compare: no lo comente ni lo califique):';
+                $datos[] = (string) $c['analisis'];
+            }
         }
         if ($etapa === 4) {
             $datos[] = 'ÍTEMS DEL QUIZ (orden, criterio y tipo fijos, como en los documentos de referencia):';
@@ -698,6 +740,10 @@ class nucleo_asistente {
                     }
                     $c['caso'] = html_to_text((string) $caso->contenido, 0, false);
                     $huella[] = $base = sha1((string) $caso->contenido);
+                    // Especificacion TI, flujo 3: «para la propuesta, el texto de Mi analisis».
+                    if (self::plain_text((string) $caso->respuesta) !== '') {
+                        $c['analisis'] = self::response_for_prompt((string) $caso->respuesta);
+                    }
                 }
                 if ($etapa === 4) {
                     // Los minicasos deben ser situaciones distintas del caso de la persona (documento 2.9, 5.1).
@@ -886,11 +932,11 @@ class nucleo_asistente {
         }
         if ($fila->tipo === 'desafiofb') {
             $desafio = self::get_page((int) $fila->userid, (int) $fila->courseid, 'desafio', $metaid);
-            if (!$desafio || trim((string) $desafio->respuesta) === '') {
+            if (!$desafio || self::plain_text((string) $desafio->respuesta) === '') {
                 return ['error' => 'sinentrega'];
             }
             $c['desafio'] = html_to_text((string) $desafio->contenido, 0, false);
-            $c['entrega'] = pseudonymizer::scrub((string) $desafio->respuesta);
+            $c['entrega'] = self::response_for_prompt((string) $desafio->respuesta);
         }
         return ['c' => $c, 'tarea' => 'n5u' . $unidad];
     }
@@ -1122,6 +1168,32 @@ class nucleo_asistente {
     }
 
     /**
+     * La persona edita el producto de una pagina con el editor de Moodle (editable()). Se guarda el HTML limpio, se recuentan las
+     * marcas [REVISAR] y se anota la edicion (para el tablero: uso de las secciones editables). La pagina conserva su estado: si
+     * era el caso de una unidad, la propuesta de solucion avisa que el caso cambio.
+     *
+     * @param int $id
+     * @param int $userid
+     * @param string $html
+     * @return bool
+     */
+    public static function edit(int $id, int $userid, string $html): bool {
+        global $DB;
+        $fila = $DB->get_record('local_chatbot_nucleo_pagina', ['id' => $id, 'userid' => $userid]);
+        $html = trim(clean_text($html, FORMAT_HTML));
+        if (!$fila || $fila->generacion !== self::LISTO || !self::editable((string) $fila->tipo) || self::plain_text($html) === '') {
+            return false;
+        }
+        $ctx = (array) json_decode((string) $fila->contexto, true);
+        $ctx['editada'] = time();
+        $ctx['ediciones'] = (int) ($ctx['ediciones'] ?? 0) + 1;
+        $DB->update_record('local_chatbot_nucleo_pagina', (object) ['id' => $id, 'contenido' => $html,
+            'revisar' => centro_recursos::count_review_marks($html), 'contexto' => json_encode($ctx, JSON_UNESCAPED_UNICODE),
+            'timemodified' => time()]);
+        return true;
+    }
+
+    /**
      * Acepta una pagina (la persona la confirma) o guarda su seccion editable.
      *
      * @param int $id
@@ -1138,7 +1210,15 @@ class nucleo_asistente {
         }
         $cambios = ['id' => $id, 'timemodified' => time()];
         if ($respuesta !== null) {
-            $cambios['respuesta'] = \core_text::substr(trim($respuesta), 0, 4000);
+            // Seccion editable con el editor de Moodle (el mismo mecanismo de los Modulos 2 y 3): HTML limpio; vacia si no tiene
+            // texto. Una seccion sin etiquetas (texto antiguo) se guarda tal cual.
+            $respuesta = trim($respuesta);
+            if (self::plain_text($respuesta) === '') {
+                $respuesta = '';
+            } else if (strpos($respuesta, '<') !== false) {
+                $respuesta = trim(clean_text($respuesta, FORMAT_HTML));
+            }
+            $cambios['respuesta'] = \core_text::substr($respuesta, 0, 20000);
         }
         if ($acepta) {
             $cambios['estado'] = nucleo::ACEPTADO;

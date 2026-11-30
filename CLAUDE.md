@@ -286,6 +286,12 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   `local_chatbot_nucleo_intento` y **el primero completa la unidad** y alimenta el PDP (`grade()`: brecha con la mitad o más
   incorrectos). GIFT opcional armado por el código (`gift()`, `nucleo.php?action=gift`). El tablero calcula «errores recurrentes
   por ítem» **por posición** (la letra no se puede comparar entre quizzes distintos). Verificador `verificar_nucleo_quiz.php`.
+  Desde v1.45.0, **a la par de los Módulos 2 y 3** (lo piden los documentos): `tablero_nucleo.php` usa el mismo panel de
+  `tablero_m3.php` (clases `m1-dash`/`m2d-*`, tarjetas, barras, «Descargar PDF» con `pdfm2` y `js/pdf_tablero.js`); las secciones
+  editables y el producto de las páginas usan el editor de Moodle (`nucleo_asistente::editable()`, `edit()`, `plain_text()`;
+  `&editarpag=ID`, porque `&editar` ya abre la ficha de la pestaña 1). Una sección editable se guarda en HTML: para saber si está
+  vacía o mandarla al asistente usar `plain_text()` / `response_for_prompt()`, nunca `trim()`. Verificador
+  `verificar_nucleo_paridad.php`.
   Desde v1.43.0 (Fase 6b): **el tablero sigue la «Propuesta de dashboard del Módulo 1» del cliente** (documento 9 en
   `docs/Dashboar y otros/`): `tablero_nucleo` (+ `tablero_nucleo.php?courseid=ID&vista=mio|programa|agente`) con el patrón
   `facts()` → `program()` (grupos A–F, `filter()` y `visible()`: con un filtro de menos de cinco personas no se muestra nada),
