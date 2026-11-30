@@ -28,7 +28,10 @@ class nucleo_asistente {
     const ERROR = 'error';
 
     /** @var array Tipo de pagina => [tarea de la libreria, bloque de la pestana del prompt maestro]. */
-    const TIPOS = ['bienvenida' => ['n1', 'p1'], 'diagnostico' => ['n2', 'p2']];
+    const TIPOS = ['bienvenida' => ['n1', 'p1'], 'diagnostico' => ['n2', 'p2'], 'pdp' => ['n5', 'p5']];
+
+    /** @var string[] Paginas de apoyo de una meta del PDP (ref = id de la meta) y la realimentacion del desafio. */
+    const APOYOS = ['microcapsula', 'casobreve', 'desafio', 'desafiofb'];
 
     /** @var string Reglas de la plataforma, comunes a todas las paginas. */
     const PLATAFORMA = 'CÓMO SE APLICA EN ESTA PLATAFORMA (obligatorio):' . "\n"
@@ -52,6 +55,40 @@ class nucleo_asistente {
             . '- La pestaña 2 ya quedó habilitada con la ficha completa: invite a responder el diagnóstico, sin decir que se '
             . 'habilita al confirmar esta página.' . "\n"
             . '- Extensión: no más de 300 palabras.',
+        'pdp' => '- Responda SOLO con un objeto JSON, sin texto antes ni después, con esta forma: {"metas": [{"dimension": "D8", '
+            . '"meta": "…", "evidencia": "…", "plazo": "Semana 4"}], "fortalezas": {"D2": "una frase"}}.' . "\n"
+            . '- Formule una meta por cada dimensión de «METAS QUE DEBE FORMULAR», en ese orden, como las metas bien construidas de '
+            . 'la situación S8 del diagnóstico: una acción concreta en el curso de aplicación, con plazo y una forma de verificar su '
+            . 'efecto. «evidencia»: el producto o registro que mostrará el avance. «plazo»: dentro del plazo total del PDP (por '
+            . 'ejemplo, «Semana 3»).' . "\n"
+            . '- «fortalezas»: una frase por cada dimensión de FORTALEZAS.' . "\n"
+            . '- En un ajuste, cambie solo lo que la solicitud pide y devuelva igual, sin cambios, las metas que no menciona (la '
+            . 'persona pudo haberlas editado).' . "\n"
+            . '- No cambie las dimensiones, las prioridades ni los apoyos: los calcula la plataforma. La plataforma arma la página '
+            . 'del PDP (síntesis de evidencia, brechas en espera y registro de versiones).',
+        'microcapsula' => '- Entregue solo la microcápsula de la meta, con el formato del documento 5, sección 4.2: «Para qué» (una '
+            . 'frase), «Idea central» (150 a 250 palabras: uno a tres conceptos del documento de referencia de la unidad, con su '
+            . 'anclaje en EDECOMP), «Ejemplo» (60 a 100 palabras, en el curso de aplicación), «Error frecuente» (40 a 60 palabras: '
+            . 'el error que originó la brecha y cómo evitarlo) y «Pregunta de aplicación» (una pregunta de selección múltiple con '
+            . 'cuatro alternativas, la respuesta y la realimentación de cada alternativa, con las reglas del quiz). Se lee en 10 '
+            . 'minutos.' . "\n"
+            . '- Ajuste la presentación a la preferencia de apoyo, según el documento 5, sección 4.1.',
+        'casobreve' => '- Entregue solo el caso breve de la meta, con el formato del documento 5, sección 4.3: «Situación» (100 a '
+            . '150 palabras, de su curso o sector, con el dato determinante de la decisión en que falló), «Preguntas» (dos: qué '
+            . 'haría y por qué) y, al final, «Respuesta comentada» (120 a 180 palabras: la decisión adecuada y su fundamento, con el '
+            . 'criterio y el anclaje en EDECOMP). Se resuelve en 20 minutos.' . "\n"
+            . '- La sección editable «Mi respuesta» la agrega la plataforma: no la escriba.' . "\n"
+            . '- Ajuste la presentación a la preferencia de apoyo, según el documento 5, sección 4.1.',
+        'desafio' => '- Entregue solo el desafío de la meta, con el formato del documento 5, sección 4.4: «Tarea» (2 a 4 frases: '
+            . 'un producto breve para su curso de aplicación que corrige la brecha del proyecto), «Criterios de logro» (tres, '
+            . 'tomados del descriptor del nivel «Logrado» de los criterios de la rúbrica del proyecto que se indican abajo, '
+            . 'documento 4.3), «Apoyo» (plantilla o preguntas guía, según la preferencia) y «Entrega» (el plazo). Se realiza en 60 '
+            . 'a 90 minutos.' . "\n"
+            . '- La sección editable para entregar la agrega la plataforma: no la escriba.',
+        'desafiofb' => '- Realimente la entrega UNA vez, en el formato estándar de cinco campos (Arquitectura, sección 9.3): '
+            . '«Fortaleza observada», «Aspecto a mejorar», «Por qué importa», «Acción sugerida» y «Vínculo con el PDP». Indique si '
+            . 'la entrega cumple los tres criterios de logro del desafío. No ponga nota ni puntaje.' . "\n"
+            . '- Termine con la marca [[LOGRO: sí]] si cumple los tres criterios de logro, o [[LOGRO: no]] si no.',
         'diagnostico' => '- La plataforma muestra la matriz de brechas (niveles declarado, demostrado y final, alertas y '
             . 'prioridades) y la lista de fortalezas en una tabla: no la repita.' . "\n"
             . '- Usted escribe solo la síntesis, de no más de 150 palabras, que integre el perfil y la pregunta final y describa '
@@ -99,6 +136,10 @@ class nucleo_asistente {
     public static function task_of(string $tipo): ?array {
         if (isset(self::TIPOS[$tipo])) {
             return [self::TIPOS[$tipo][0], self::TIPOS[$tipo][1], 0, 0];
+        }
+        if (in_array($tipo, self::APOYOS, true)) {
+            // La tarea de la libreria depende de la unidad de la dimension de la meta (n5u1 a n5u4): la fija generate().
+            return ['n5', 'p5', 0, 0];
         }
         if (preg_match('/^u([1-4])e([1-3])$/', $tipo, $m)) {
             return ['n3u' . $m[1] . 'e' . $m[2], 'p3', (int) $m[1], (int) $m[2]];
@@ -214,8 +255,15 @@ class nucleo_asistente {
             : (self::PLATAFORMA_TIPO[$tipo] ?? ''));
         $datos = ['DATOS DE LA PERSONA FACILITADORA (identificador seudonimizado; no se envían nombre ni correo)',
             'FICHA DE PERFIL VIGENTE:', (string) ($c['perfil'] ?? '')];
-        if ($etapa) {
-            $datos[] = (string) ($c['unidad'] ?? '');
+        if (isset($c['unidad'])) {
+            $datos[] = (string) $c['unidad'];
+        }
+        foreach (['pdp' => 'EVIDENCIA Y PLAN DEL PDP:', 'meta' => 'META QUE APOYA ESTA PÁGINA:',
+                'desafio' => 'DESAFÍO PROPUESTO (con sus criterios de logro):', 'entrega' => 'ENTREGA DE LA PERSONA:'] as $k => $titulo) {
+            if (isset($c[$k])) {
+                $datos[] = $titulo;
+                $datos[] = (string) $c[$k];
+            }
         }
         if ($etapa === 3) {
             $datos[] = 'CASO VIGENTE DE LA PERSONA (etapa 2), cuyas tareas debe responder:';
@@ -308,9 +356,11 @@ class nucleo_asistente {
      * @param string $tipo
      * @param int $ref
      * @param string $ajustes Solicitud de ajuste de la persona ('' en la primera generacion).
+     * @param string $elemento Elemento que se ajusta, si la pagina tiene varios (en el PDP, la dimension de una meta).
      * @return int id de la pagina.
      */
-    public static function request(int $userid, int $courseid, string $tipo, int $ref = 0, string $ajustes = ''): int {
+    public static function request(int $userid, int $courseid, string $tipo, int $ref = 0, string $ajustes = '',
+            string $elemento = ''): int {
         global $DB;
         $ajustes = \core_text::substr(trim($ajustes), 0, 4000);
         $fila = self::get_page($userid, $courseid, $tipo, $ref);
@@ -329,10 +379,28 @@ class nucleo_asistente {
         }
         if ($ajustes !== '') {
             $DB->insert_record('local_chatbot_nucleo_ajuste', (object) ['userid' => $userid, 'courseid' => $courseid,
-                'paginaid' => $id, 'elemento' => $tipo, 'motivo' => $ajustes, 'estado' => 'aplicado', 'timecreated' => time(),
+                'paginaid' => $id, 'elemento' => $elemento !== '' ? $elemento : $tipo, 'motivo' => $ajustes, 'estado' => 'aplicado', 'timecreated' => time(),
                 'timemodified' => time()]);
         }
         return $id;
+    }
+
+    /**
+     * Reintenta una generacion que fallo, con la misma solicitud de ajuste (si la habia) y sin registrarla de nuevo.
+     *
+     * @param int $id
+     * @param int $userid
+     * @return bool
+     */
+    public static function retry(int $id, int $userid): bool {
+        global $DB;
+        $fila = $DB->get_record('local_chatbot_nucleo_pagina', ['id' => $id, 'userid' => $userid]);
+        if (!$fila || $fila->generacion !== self::ERROR) {
+            return false;
+        }
+        $DB->update_record('local_chatbot_nucleo_pagina', (object) ['id' => $id, 'generacion' => self::PENDIENTE, 'error' => null,
+            'timemodified' => time()]);
+        return true;
     }
 
     /**
@@ -396,7 +464,14 @@ class nucleo_asistente {
                 return [self::ERROR, ['error' => 'sindiagnostico']];
             }
             $huella[] = (int) $diag->timesubmitted;
-            if ($fila->tipo === 'diagnostico') {
+            if ($fila->tipo === 'pdp' || in_array($fila->tipo, self::APOYOS, true)) {
+                $r = self::pdp_context($fila, $perfil, $diag->result);
+                if (isset($r['error'])) {
+                    return [self::ERROR, ['error' => $r['error']]];
+                }
+                $c = array_merge($c, $r['c']);
+                $tarea[0] = $r['tarea'];
+            } else if ($fila->tipo === 'diagnostico') {
                 $c['diagnostico'] = pseudonymizer::scrub(nucleo_diagnostico::to_text($diag->result, $diag->data));
             } else {
                 $c['unidad'] = self::unit_text($unidad, $diag->result);
@@ -419,9 +494,21 @@ class nucleo_asistente {
         if (isset($resultado['error'])) {
             return [self::ERROR, ['error' => 'servicio']];
         }
+        if ($fila->tipo === 'pdp') {
+            // Metas redactadas en JSON: el codigo las guarda en cada meta y pide los apoyos.
+            return self::apply_goals($fila, gemini_client::extract_text($resultado), $c['pedidas'] ?? [], (string) $modelo);
+        }
         $markdown = diseno::clean_markdown(gemini_client::extract_text($resultado));
         if ($markdown === '') {
             return [self::ERROR, ['error' => 'ilegible']];
+        }
+        if ($fila->tipo === 'desafiofb') {
+            [$markdown, $logro] = nucleo_pdp::parse_achievement($markdown);
+            nucleo_pdp::achievement((int) $fila->ref, $logro);
+        }
+        if (in_array($fila->tipo, self::APOYOS, true)) {
+            // El apoyo responde a una meta: si la meta cambia despues, la pagina lo avisa y ofrece generarlo de nuevo.
+            $base = (string) ($c['base'] ?? '');
         }
         $html = diseno::product_html($markdown);
         $nota = nucleo_perfil::context_note($perfil->data, $nivel !== '' ? get_string('nc_nivel_' . $nivel, 'local_chatbot') : '');
@@ -432,6 +519,138 @@ class nucleo_asistente {
                 'avisos' => $etapa ? self::stage_warnings($unidad, $etapa, $html) : []], JSON_UNESCAPED_UNICODE),
             'modelo' => (string) $modelo, 'promptversion' => self::PROMPT_VERSION . '/' . nucleo_prompt::HUELLA,
             'timeaccepted' => 0]];
+    }
+
+    /**
+     * Datos del pedido de las paginas del PDP: el PDP (evidencia y metas por redactar) o un apoyo de una meta (la meta, la
+     * unidad de su dimension y, en el desafio, los criterios de la rubrica de la dimension; en la realimentacion, el desafio y
+     * la entrega).
+     *
+     * @param \stdClass $fila Pagina.
+     * @param \stdClass $perfil Ficha de perfil.
+     * @param array $diag Resultado del diagnostico.
+     * @return array ['c' => datos del pedido, 'tarea' => tarea de la libreria] o ['error' => codigo].
+     */
+    private static function pdp_context(\stdClass $fila, \stdClass $perfil, array $diag): array {
+        global $DB;
+        $pdp = nucleo_pdp::get((int) $fila->userid, (int) $fila->courseid);
+        if (!$pdp) {
+            return ['error' => 'sinpdp'];
+        }
+        $preferencia = nucleo_pdp::PREFERENCIAS[$pdp->preferencia] ?? '';
+        $c = ['preferencia' => $preferencia];
+        $sintesis = $pdp->sintesisdata;
+        if ($fila->tipo === 'pdp') {
+            // Se redactan las metas sin texto; en un ajuste, la meta que la persona eligio (documento 5, seccion 5, paso 4).
+            $elegida = '';
+            if (trim((string) $fila->ajustes) !== '') {
+                $ultimo = $DB->get_records('local_chatbot_nucleo_ajuste', ['paginaid' => $fila->id], 'id DESC', 'id, elemento', 0, 1);
+                $elegida = $ultimo ? (string) reset($ultimo)->elemento : '';
+            }
+            $pedidas = [];
+            foreach (nucleo_pdp::active_goals($pdp) as $m) {
+                if ($m->estado !== nucleo_pdp::COMPLETADA && (trim((string) $m->meta) === '' || $m->dimension === $elegida)) {
+                    $pedidas[] = (string) $m->dimension;
+                }
+            }
+            if (!$pedidas) {
+                return ['error' => 'sinmetas'];
+            }
+            // El plan vigente: las metas por redactar y las brechas en espera, tal como estan hoy (tras descartes).
+            $plan = (array) ($sintesis['plan'] ?? []);
+            $plan['metas'] = [];
+            $plan['espera'] = [];
+            $vigentes = [];
+            foreach ($pdp->metas as $m) {
+                $d = (string) $m->dimension;
+                if (in_array($d, $pedidas, true)) {
+                    $plan['metas'][$d] = ['prioridad' => $m->prioridad, 'apoyo' => $m->apoyo];
+                } else if ($m->estado === nucleo_pdp::ESPERA) {
+                    $plan['espera'][$d] = ['prioridad' => $m->prioridad];
+                }
+                if (!in_array($m->estado, [nucleo_pdp::ESPERA, nucleo_pdp::DESCARTADA], true) && trim((string) $m->meta) !== '') {
+                    $vigentes[] = $d . ': ' . trim((string) $m->meta) . ' | evidencia: ' . trim((string) $m->evidencia) . ' | plazo: '
+                        . trim((string) $m->plazo);
+                }
+            }
+            $c['pdp'] = 'Preferencia de apoyo: ' . $preferencia . '. Tiempo semanal (P12): '
+                . nucleo_perfil::answer_text($perfil->data, 'p12') . ".\n" . nucleo_pdp::to_text((array) ($sintesis['evidencia'] ?? []), $plan);
+            $c['pedidas'] = $pedidas;
+            // En un ajuste, la version vigente son las metas como estan hoy (la persona pudo editarlas).
+            $c['actual'] = $vigentes ? implode("\n", $vigentes) : '';
+            return ['c' => $c, 'tarea' => 'n5'];
+        }
+        $metaid = (int) $fila->ref;
+        $m = $pdp->metas[$metaid] ?? null;
+        if (!$m || trim((string) $m->meta) === '' || in_array($m->estado, [nucleo_pdp::ESPERA, nucleo_pdp::DESCARTADA], true)) {
+            return ['error' => 'sinmeta'];
+        }
+        $c['base'] = sha1(trim((string) $m->meta));
+        $unidad = nucleo_pdp::unit_of((string) $m->dimension);
+        $origen = (array) json_decode((string) $m->fuentes, true);
+        $c['unidad'] = self::unit_text($unidad, $diag);
+        $c['meta'] = $m->dimension . '. ' . (nucleo_instrumento::DIMENSIONES[$m->dimension] ?? '') . ' · prioridad ' . $m->prioridad
+            . "\nMeta: " . trim((string) $m->meta) . "\nEvidencia de avance: " . trim((string) $m->evidencia) . ' (' . trim((string) $m->plazo)
+            . ")\nEvidencia de origen: " . ($origen['origen'] ?? '') . "\nPreferencia de apoyo: " . $preferencia;
+        if ($fila->tipo === 'desafio' || $fila->tipo === 'desafiofb') {
+            $c['meta'] .= "\nCriterios de la rúbrica del proyecto de esta dimensión: " . implode(', ', nucleo_pdp::DIM_RUBRICA[$m->dimension] ?? []);
+        }
+        if ($fila->tipo === 'desafiofb') {
+            $desafio = self::get_page((int) $fila->userid, (int) $fila->courseid, 'desafio', $metaid);
+            if (!$desafio || trim((string) $desafio->respuesta) === '') {
+                return ['error' => 'sinentrega'];
+            }
+            $c['desafio'] = html_to_text((string) $desafio->contenido, 0, false);
+            $c['entrega'] = pseudonymizer::scrub((string) $desafio->respuesta);
+        }
+        return ['c' => $c, 'tarea' => 'n5u' . $unidad];
+    }
+
+    /**
+     * Guarda las metas que redacto el asistente y pide el apoyo de cada meta nueva.
+     *
+     * @param \stdClass $fila Pagina «pdp».
+     * @param string|null $texto Respuesta del modelo (JSON).
+     * @param string[] $pedidas
+     * @param string $modelo
+     * @return array [estado, campos de la pagina].
+     */
+    private static function apply_goals(\stdClass $fila, ?string $texto, array $pedidas, string $modelo): array {
+        global $DB;
+        $r = nucleo_pdp::parse_goals($texto, $pedidas);
+        if ($r === null) {
+            return [self::ERROR, ['error' => 'ilegible']];
+        }
+        $pdp = nucleo_pdp::get((int) $fila->userid, (int) $fila->courseid);
+        $sintesis = $pdp->sintesisdata;
+        $html = '<ul>';
+        foreach ($pdp->metas as $m) {
+            if (!isset($r['metas'][$m->dimension]) || in_array($m->estado, [nucleo_pdp::ESPERA, nucleo_pdp::DESCARTADA], true)) {
+                continue;
+            }
+            $x = $r['metas'][$m->dimension];
+            // Una meta que el asistente vuelve a redactar se acepta de nuevo.
+            unset($sintesis['aceptadas'][$m->id]);
+            $DB->update_record('local_chatbot_nucleo_meta', (object) ['id' => $m->id, 'meta' => $x['meta'], 'evidencia' => $x['evidencia'],
+                'plazo' => $x['plazo'], 'timemodified' => time()]);
+            $html .= '<li><strong>' . s($m->dimension) . '</strong>: ' . s($x['meta']) . '</li>';
+            if ($m->apoyo && !self::get_page((int) $fila->userid, (int) $fila->courseid, (string) $m->apoyo, (int) $m->id)) {
+                self::request((int) $fila->userid, (int) $fila->courseid, (string) $m->apoyo, (int) $m->id);
+            }
+        }
+        $sintesis['fortalezas'] = $r['fortalezas'] + (array) ($sintesis['fortalezas'] ?? []);
+        $DB->update_record('local_chatbot_nucleo_pdp', (object) ['id' => $pdp->id,
+            'sintesis' => json_encode($sintesis, JSON_UNESCAPED_UNICODE), 'timemodified' => time()]);
+        nucleo_pdp::add_version((int) $pdp->id, 'El asistente redacta la(s) meta(s) ' . implode(', ', array_keys($r['metas'])) . '.',
+            trim((string) $fila->ajustes) !== '' ? 'Solicitud de ajuste: ' . trim((string) $fila->ajustes) : 'Propuesta del asistente.',
+            'Evidencia del módulo.', 'asistente');
+        $todo = implode(' ', array_map(static function($x) {
+            return implode(' ', $x);
+        }, $r['metas']));
+        return [self::LISTO, ['contenido' => $html . '</ul>', 'estructurado' => json_encode($r, JSON_UNESCAPED_UNICODE),
+            'estado' => nucleo::BORRADOR, 'error' => null, 'revisar' => centro_recursos::count_review_marks($todo),
+            'version' => (int) $fila->version + 1, 'modelo' => $modelo,
+            'promptversion' => self::PROMPT_VERSION . '/' . nucleo_prompt::HUELLA, 'timeaccepted' => 0]];
     }
 
     /**

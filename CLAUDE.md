@@ -279,6 +279,12 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   unidades, **generado** por `tools/libreria/generar_unidades_nucleo.py`); páginas `uXeY` (`nucleo::stage_type()`) con
   `nucleo_asistente::task_of()`, `unit_text()`, `stage_open()` y `stage_warnings()`. El quiz (etapa 4) no existe todavía: una
   unidad se completa al responderlo, así que en pantalla solo se trabaja la unidad 1. Verificador `verificar_nucleo_fase2.php`.
+  Desde v1.39.0 (Fase 4, pestaña 5): `nucleo_pdp` calcula en funciones puras la evidencia por dimensión (diagnóstico, quiz,
+  proyecto), la prioridad, hasta tres metas, las brechas en espera, el apoyo de cada meta y el plazo; el asistente solo redacta
+  (JSON de metas en la página `pdp`, `ref` = id del PDP; apoyos `microcapsula|casobreve|desafio|desafiofb`, `ref` = id de la
+  meta, `nucleo.php?pestana=5&meta=ID`). La aceptación de cada meta va en la síntesis del PDP (`aceptadas`). La pestaña se abre
+  con el proyecto realimentado (Fase 3, aún no construida): para probarla en el VPS hay que crear intentos y proyecto de prueba.
+  Verificador `verificar_nucleo_fase4.php` (PDP de Marcela Rojas, documento 5, §7).
 - `cli/preparar_curso.php` — crea las actividades del puente en un curso.
   El campo correcto para el código de actividad en `create_module()` es
   **`cmidnumber`**, no `idnumber` (ese se ignora en silencio).

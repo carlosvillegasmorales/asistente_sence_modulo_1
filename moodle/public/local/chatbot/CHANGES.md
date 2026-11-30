@@ -1,5 +1,31 @@
 # Changelog
 
+## M1-v1.39.0 (2026-11-30)
+
+**Módulo 1 «Núcleo del Ecosistema», Fase 4: pestaña 5, PDP y apoyos adaptativos** (documento 5 del cliente, secciones 2 a 5).
+La pestaña se abre con el proyecto realimentado (Fase 3, pendiente), así que en el curso todavía no se ve. Versión `2026113006`,
+sin cambios en la base (usa las tablas `nucleo_pdp`, `nucleo_meta`, `nucleo_pdp_ver` y `nucleo_ajuste` de la v1.36.0).
+
+- **Lo que calcula el código** (`classes/nucleo_pdp.php`, funciones puras): la evidencia de cada dimensión en sus tres fuentes
+  (prioridades del diagnóstico, brecha del quiz por criterio —la mitad o más de sus ítems incorrectos en el primer intento— y
+  criterios del proyecto en inicial o en desarrollo), la prioridad (alta con dos o más fuentes, con el nivel inicial del proyecto
+  o con una brecha no percibida; media con una fuente; profundización con una prioridad no confirmada), el orden (prioridad,
+  número de fuentes y lo demostrado antes que lo declarado), hasta tres metas y las brechas en espera, el apoyo de cada meta
+  (microcápsula, caso breve o desafío según dónde aparece la brecha; «realimentación sobre productos» privilegia el desafío; con
+  menos de una hora semanal, como máximo un desafío), el plazo total según P12 (4 a 8 semanas) y las fortalezas.
+- **Lo que redacta el asistente**: las metas (JSON, solo las pedidas: las que no tienen texto o la que se ajusta), una frase por
+  fortaleza y, en páginas enlazadas, el apoyo de cada meta con su formato (secciones 4.2 a 4.4). La realimentación del desafío usa
+  el formato estándar de cinco campos, sin nota, y declara si se cumplen los criterios de logro.
+- **Pestaña 5** (`nucleo.php?pestana=5`, y `&meta=ID` para el apoyo): formulario de una pregunta (preferencia de apoyo), PDP con
+  encabezado, síntesis de evidencia, fortalezas, metas editables (meta, evidencia de avance, plazo y estado, salvo «completada»),
+  aceptación o descarte de cada meta (al descartar, la primera brecha en espera ocupa su lugar), ajuste de una meta elegida (qué
+  meta y por qué), brechas en espera, registro de versiones y validación (cada meta redactada, sin marcas REVISAR y aceptada).
+  El caso breve pliega la «Respuesta comentada» bajo «Mi respuesta». El desafío se entrega una vez: la meta pasa a «evidencia
+  presentada» y, si la realimentación la da por lograda, a «completada» (y entra la primera brecha en espera).
+- **Reintento sin perder el ajuste**: «Reintentar» después de un error vuelve a pedir la página con la misma solicitud de ajuste
+  (`nucleo_asistente::retry()`), en todas las páginas del Núcleo.
+- **Verificador** `verificar_nucleo_fase4.php` (57 casos, con el PDP de Marcela Rojas del documento 5, sección 7).
+
 ## M1-v1.38.1 (2026-11-30)
 
 **Núcleo: límite de extensión de la lectura.** En la prueba con la IA real, la lectura de la unidad 1 salió de 2.817 palabras

@@ -217,4 +217,56 @@ class nucleo_form {
         return $html . '</tbody></table></div><p class="small text-muted">' . get_string('nc_calendario_total', 'local_chatbot', $cal['semanas'])
             . '</p>';
     }
+
+    /**
+     * Sintesis de evidencia del PDP: las ocho dimensiones con el resultado de cada fuente y la brecha (documento 5, 3.1 y 7.1).
+     *
+     * @param array $evidencia De nucleo_pdp::evidence().
+     * @return string
+     */
+    public static function pdp_evidence(array $evidencia): string {
+        $html = '<div class="table-responsive"><table class="table table-sm table-bordered align-middle"><thead class="table-light"><tr>';
+        foreach (['dimension', 'diag', 'quiz', 'proyecto', 'brecha'] as $col) {
+            $html .= '<th scope="col" class="small">' . get_string('nc_pdp_col_' . $col, 'local_chatbot') . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        $sin = '<span class="text-muted">' . get_string('nc_pdp_sin_datos', 'local_chatbot') . '</span>';
+        foreach ($evidencia as $d => $e) {
+            $c = nucleo_pdp::evidence_cells($e);
+            $diag = $c['diag'] !== '' ? get_string('nc_nivel_' . $c['diag'], 'local_chatbot') : $sin;
+            if ($c['prioridad']) {
+                $diag .= ' <span class="text-muted">(' . get_string('nc_pdp_prioridad_marcada', 'local_chatbot') . ')</span>';
+            }
+            $html .= '<tr><td class="small">' . s($d . '. ' . (nucleo_instrumento::DIMENSIONES[$d] ?? '')) . '</td>'
+                . '<td class="small">' . $diag . '</td>'
+                . '<td class="small">' . ($c['quiz'] !== '' ? s($c['quiz']) : $sin) . '</td>'
+                . '<td class="small">' . ($c['proyecto'] !== '' ? s($c['proyecto']) : $sin) . '</td>'
+                . '<td class="small' . ($c['brecha'] !== '' ? ' fw-bold' : '') . '">' . ($c['brecha'] !== '' ? s($c['brecha']) : '—')
+                . '</td></tr>';
+        }
+        return $html . '</tbody></table></div>';
+    }
+
+    /**
+     * Registro de versiones del PDP: que cambio, por que y con que evidencia (documento 5, seccion 3.1).
+     *
+     * @param \stdClass[] $versiones Filas de local_chatbot_nucleo_pdp_ver.
+     * @return string
+     */
+    public static function pdp_versions(array $versiones): string {
+        $html = '<div class="table-responsive"><table class="table table-sm table-bordered align-middle"><thead class="table-light"><tr>';
+        foreach (['version', 'fecha', 'cambio', 'motivo', 'evidencia', 'origen'] as $col) {
+            $html .= '<th scope="col" class="small">' . get_string('nc_pdp_col_' . $col, 'local_chatbot') . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        foreach (array_reverse($versiones) as $v) {
+            $origen = in_array($v->origen, ['persona', 'asistente', 'desafio', 'articulacion'], true)
+                ? get_string('nc_pdp_origen_' . $v->origen, 'local_chatbot') : s((string) $v->origen);
+            $html .= '<tr><td class="small text-center">' . (int) $v->version . '</td><td class="small text-nowrap">'
+                . userdate((int) $v->timecreated, get_string('strftimedatetimeshort', 'core_langconfig')) . '</td><td class="small">'
+                . s((string) $v->cambio) . '</td><td class="small">' . s((string) $v->motivo) . '</td><td class="small">'
+                . s((string) $v->evidencia) . '</td><td class="small">' . $origen . '</td></tr>';
+        }
+        return $html . '</tbody></table></div>';
+    }
 }

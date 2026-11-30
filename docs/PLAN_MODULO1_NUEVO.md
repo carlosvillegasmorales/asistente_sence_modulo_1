@@ -145,6 +145,22 @@ trabaja la unidad 1; las etapas de las unidades 2 a 4 se pueden generar y probar
 - Editar, aceptar o descartar cada meta (la primera en espera ocupa el lugar); entrega y realimentación del desafío;
   registro de versiones. Validar el PDP cierra el módulo y abre la pestaña 6.
 
+✅ Construida el 30-11-2026 (`M1-v1.39.0`): ver `CHANGES.md`. Decisiones tomadas al implementar:
+
+- Los apoyos son páginas del asistente (`nucleo_pagina`, `ref` = id de la meta), no materiales del Centro: no necesitan el
+  plan, la curaduría ni las descargas del Centro, y así comparten el motor de las demás páginas del Núcleo.
+- La aceptación de cada meta se guarda en la síntesis del PDP (`aceptadas`), sin columna nueva. Si el asistente vuelve a
+  redactar una meta, hay que aceptarla de nuevo.
+- Entregar el desafío deja la meta en «evidencia presentada»; la realimentación (una sola) la completa si declara los criterios
+  de logro cumplidos (§3.3: «el desafío realimentado como logrado»), y entonces entra la primera brecha en espera (§2.3).
+  Si no los declara cumplidos, la meta vuelve a «en curso».
+- Confirmar una microcápsula o un caso breve deja la meta «en curso».
+- En la síntesis, cuando una dimensión tiene dos criterios de la rúbrica con niveles distintos, se muestran los dos (el ejemplo
+  §7.1 muestra uno). Las fortalezas se eligen por puntaje (avanzado en el diagnóstico, destacado o logrado en el proyecto): con
+  el ejemplo de Marcela salen D1, D2 y D6; el documento nombra D2 y D6.
+- **Por confirmar con el cliente**: la redacción de la pregunta de preferencia («¿Qué tipo de apoyo le resulta más útil para
+  avanzar en sus metas?»), que el documento no trae textual.
+
 ### Fase 5 — Pestaña 6: articulación con los Módulos 2 y 3
 
 - Lector de resultados por dimensión (documento 5, §6.1): ítems críticos de la ficha ex ante (D1), los 9 criterios de la
