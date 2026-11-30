@@ -427,7 +427,8 @@ class nucleo_articulacion {
 
     /**
      * Revisa los resultados nuevos (con el PDP validado): registra cada uno con su efecto y, si tiene efecto, pide su pagina de
-     * propuesta al asistente. Se llama al abrir la pestana 6.
+     * propuesta al asistente. Se llama al abrir la pestana 6 y cada hora desde la tarea send_nucleo_notices (Especificacion TI,
+     * seccion 6: el resultado se procesa al validarse en el Modulo 2 o 3, sin esperar a que la persona vuelva).
      *
      * @param int $userid
      * @param int $courseid Curso del Nucleo.

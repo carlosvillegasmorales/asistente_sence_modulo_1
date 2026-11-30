@@ -1,5 +1,14 @@
 # Changelog
 
+## M1-v1.46.2 (2026-11-30)
+
+**Núcleo: los resultados de los Módulos 2 y 3 llegan al PDP sin esperar a que la persona vuelva** (Especificación TI, §4 flujo 9
+y §6: el resultado se procesa «al validarse la ficha», «al validarse el diseño», «al consolidarse el documento de reflexión»).
+Antes se revisaban solo al abrir la pestaña 6. Ahora la tarea de cada hora (`send_nucleo_notices`) revisa los resultados nuevos
+de quienes tienen el PDP validado y el asistente redacta la propuesta de actualización de cada uno que crea, cambia de prioridad o
+cierra una meta (hasta 10 por pasada). Depende solo del interruptor `nucleo`; los avisos siguen con `avisosnucleo`. Al abrir la
+pestaña 6 se revisa igual que antes. Versión `2026113018`, sin cambios en la base.
+
 ## M1-v1.46.1 (2026-11-30)
 
 **Núcleo: los criterios de priorización del PDP, completos y visibles** (Arquitectura §9.2: «los criterios de priorización del

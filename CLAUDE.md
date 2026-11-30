@@ -312,7 +312,7 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   `docs/GUIA_INSTALAR_NUCLEO.md`. Verificador `verificar_nucleo_fase6.php`.
   Desde v1.41.0 (Fase 5, pestaña 6): `nucleo_articulacion` lee los resultados de la persona en los Módulos 2 y 3 (`collect()`,
   en cualquier curso), los asocia a las dimensiones y aplica las reglas del documento 5, §6.2 en funciones puras (`dims_*`,
-  `effects()`); `scan()` corre al abrir la pestaña 6 y registra cada resultado en `nucleo_resultado` con su huella. Página
+  `effects()`); `scan()` corre al abrir la pestaña 6 y cada hora en la tarea `send_nucleo_notices` (desde v1.46.2, Especificación TI §6: el resultado se procesa al validarse en el otro módulo; la tarea también hace redactar la propuesta) y registra cada resultado en `nucleo_resultado` con su huella. Página
   `articulacion` (`ref` = id del resultado; los efectos van en `estructurado`), una por resultado con efecto; `accept()` y
   `discard()` registran la versión del PDP. Cursos de los Módulos 2 y 3: ajustes `nucleom2curso` y `nucleom3curso`
   (`configurar_nucleo.php --modulo2 --modulo3`). Verificador `verificar_nucleo_fase5.php`.

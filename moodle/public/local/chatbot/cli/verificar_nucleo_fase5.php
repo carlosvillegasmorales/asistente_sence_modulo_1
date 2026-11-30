@@ -215,5 +215,15 @@ $faltan = array_filter($claves, static function($k) use ($es, $en) {
 });
 local_chatbot_verificar(!$faltan, 'cadenas de la pestaña 6 en los dos idiomas' . ($faltan ? ': ' . implode(', ', $faltan) : ''));
 
+// --- La tarea de cada hora procesa los resultados nuevos (Especificacion TI, seccion 4, flujo 9, y seccion 6) ---
+$tarea = (string) file_get_contents(__DIR__ . '/../classes/task/send_nucleo_notices.php');
+$antes = strpos($tarea, "ux::on('avisosnucleo')");
+local_chatbot_verificar(strpos($tarea, 'nucleo_articulacion::scan($userid, $courseid)') !== false
+    && strpos($tarea, 'nucleo_asistente::run((int) $p->id, $userid)') !== false,
+    'la tarea de cada hora revisa los resultados nuevos y el asistente redacta su propuesta, sin esperar a que la persona abra la pestaña 6');
+local_chatbot_verificar($antes !== false && strpos($tarea, "!\\local_chatbot\\ux::on('nucleo') || !\\local_chatbot\\ux::on('avisosnucleo')") === false
+    && strpos($tarea, "estado = ?") !== false && strpos($tarea, 'MAX_PROPUESTAS') !== false,
+    'la revisión depende solo del interruptor «nucleo» (no del de avisos), solo con el PDP validado y con un tope por pasada');
+
 echo ($fallidos ? "FALLAS: {$fallidos} de {$total}\n" : "OK: {$total} verificaciones de la Fase 5 del Núcleo (articulación)\n");
 exit($fallidos ? 1 : 0);
