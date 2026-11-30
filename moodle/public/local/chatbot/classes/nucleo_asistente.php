@@ -390,7 +390,21 @@ class nucleo_asistente {
     }
 
     /**
-     * Pagina de la persona, o null. Da por caida la generacion que lleva demasiado tiempo.
+     * Si una generacion se da por caida: solo la que empezo (procesando) y lleva demasiado tiempo. Una pendiente espera a que
+     * la persona abra su pagina, aunque se haya pedido mucho antes (los apoyos, el PDP tras promover una brecha o una propuesta
+     * de articulacion se piden en segundo plano). Funcion pura.
+     *
+     * @param string $generacion
+     * @param int $timemodified
+     * @param int $now
+     * @return bool
+     */
+    public static function stale(string $generacion, int $timemodified, int $now): bool {
+        return $generacion === self::PROCESANDO && $timemodified < $now - self::MAX_SEGUNDOS;
+    }
+
+    /**
+     * Pagina de la persona, o null. Da por caida la generacion que empezo y lleva demasiado tiempo (stale()).
      *
      * @param int $userid
      * @param int $courseid
@@ -405,8 +419,7 @@ class nucleo_asistente {
         if (!$fila) {
             return null;
         }
-        if (in_array($fila->generacion, [self::PENDIENTE, self::PROCESANDO], true)
-                && (int) $fila->timemodified < time() - self::MAX_SEGUNDOS) {
+        if (self::stale((string) $fila->generacion, (int) $fila->timemodified, time())) {
             $fila->generacion = self::ERROR;
             $fila->error = 'tiempo';
             $DB->update_record('local_chatbot_nucleo_pagina', (object) ['id' => $fila->id, 'generacion' => self::ERROR,

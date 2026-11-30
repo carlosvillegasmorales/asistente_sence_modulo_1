@@ -145,6 +145,13 @@ local_chatbot_verificar(T::agent([])['marcas']['pct_corregidas'] === null && T::
 local_chatbot_verificar(T::clean_survey('4', ' Bien ') === ['utilidad' => 4, 'comentario' => 'Bien'] && T::clean_survey(0, '') === null
     && T::clean_survey(6, '') === null && T::clean_survey('x', '') === null, 'la encuesta acepta solo 1 a 5');
 
+// --- Paginas pedidas en segundo plano (se vio en la prueba de las pantallas) ---
+local_chatbot_verificar(!\local_chatbot\nucleo_asistente::stale('pendiente', $ahora - 3600, $ahora)
+    && \local_chatbot\nucleo_asistente::stale('procesando', $ahora - 3600, $ahora)
+    && !\local_chatbot\nucleo_asistente::stale('procesando', $ahora - 60, $ahora)
+    && !\local_chatbot\nucleo_asistente::stale('listo', $ahora - 3600, $ahora),
+    'una página pendiente espera a que la persona la abra; solo se da por caída la que empezó y lleva demasiado');
+
 // --- Registro en Moodle ---
 local_chatbot_verificar(ux::DEFAULTS['tableronucleo'] === 1 && ux::DEFAULTS['avisosnucleo'] === 1, 'interruptores del tablero y de los avisos');
 local_chatbot_verificar(strpos((string) file_get_contents(__DIR__ . '/../db/tasks.php'), "local_chatbot\\task\\send_nucleo_notices") !== false

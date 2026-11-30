@@ -1,5 +1,14 @@
 # Changelog
 
+## M1-v1.42.1 (2026-11-30)
+
+**Núcleo: una página pedida en segundo plano ya no se da por caída antes de abrirla.** Encontrado en la prueba de las pantallas
+con una sesión real (las diez páginas del Núcleo y del tablero responden sin errores). Los apoyos de cada meta, el PDP después de
+promover una brecha y las propuestas de articulación se piden en segundo plano; si la persona las abría más de 4 minutos después,
+veía «La preparación tardó más de lo esperado» sin que la generación hubiera empezado. Ahora solo se da por caída la generación
+que empezó (`nucleo_asistente::stale()`), y la página vuelve a pedir la ejecución si la encuentra aún pendiente. Versión
+`2026113011`, sin cambios en la base.
+
 ## M1-v1.42.0 (2026-11-30)
 
 **Módulo 1 «Núcleo del Ecosistema», Fase 6: tablero, avisos y encuesta** (Arquitectura, sección 10). Versión `2026113010`, con

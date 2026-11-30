@@ -1194,13 +1194,8 @@ echo '<div class="mt-4"><a class="chatbot-backbtn mb-4 me-2" href="' . $volver .
         }
         return false;
     };
-    var revisar = function() {
-        fetch(url + '&action=estado&id=' + encodeURIComponent(id), {credentials: 'same-origin'})
-            .then(function(r) { return r.json(); })
-            .then(function(datos) { if (!terminar(datos)) { window.setTimeout(revisar, 4000); } })
-            .catch(function() { window.setTimeout(revisar, 6000); });
-    };
-    if (caja.getAttribute('data-estado') === 'pendiente') {
+    var revisar;
+    var ejecutar = function() {
         var cuerpo = new URLSearchParams();
         cuerpo.append('action', 'ejecutar');
         cuerpo.append('id', id);
@@ -1210,6 +1205,25 @@ echo '<div class="mt-4"><a class="chatbot-backbtn mb-4 me-2" href="' . $volver .
             .then(function(r) { return r.json(); })
             .then(function(datos) { if (!terminar(datos)) { window.setTimeout(revisar, 4000); } })
             .catch(function() { window.setTimeout(revisar, 4000); });
+    };
+    revisar = function() {
+        fetch(url + '&action=estado&id=' + encodeURIComponent(id), {credentials: 'same-origin'})
+            .then(function(r) { return r.json(); })
+            .then(function(datos) {
+                if (terminar(datos)) {
+                    return;
+                }
+                // Sigue pendiente: el pedido de ejecucion no llego (la pagina no se da por caida mientras no empiece).
+                if (datos && datos.estado === 'pendiente') {
+                    ejecutar();
+                } else {
+                    window.setTimeout(revisar, 4000);
+                }
+            })
+            .catch(function() { window.setTimeout(revisar, 6000); });
+    };
+    if (caja.getAttribute('data-estado') === 'pendiente') {
+        ejecutar();
     } else {
         window.setTimeout(revisar, 4000);
     }
