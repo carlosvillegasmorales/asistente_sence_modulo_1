@@ -390,6 +390,106 @@ class nucleo_form {
     }
 
     /**
+     * El quiz de una unidad para responder (documento 2.9, seccion 5): diez items con sus cuatro alternativas.
+     *
+     * @param array $items De nucleo_quiz::items().
+     * @param string $accion URL del formulario.
+     * @param array $ocultos Campos ocultos (id de la pagina, unidad, etapa).
+     * @param string $ultimo URL del resultado del ultimo intento ('' si no hay intentos).
+     * @return string
+     */
+    public static function quiz_form(array $items, string $accion, array $ocultos, string $ultimo = ''): string {
+        $html = '<form method="post" action="' . s($accion) . '" id="nucleo-quiz"><input type="hidden" name="sesskey" value="'
+            . sesskey() . '"><input type="hidden" name="action" value="quizresp">';
+        foreach ($ocultos as $k => $v) {
+            $html .= '<input type="hidden" name="' . s((string) $k) . '" value="' . s((string) $v) . '">';
+        }
+        $html .= '<p class="small text-muted">' . get_string('nc_quiz_ayuda', 'local_chatbot') . ($ultimo !== '' ? ' <a href="'
+            . s($ultimo) . '">' . get_string('nc_quiz_ver_ultimo', 'local_chatbot') . '</a>' : '') . '</p>';
+        foreach ($items as $it) {
+            $n = (int) $it['n'];
+            $html .= '<fieldset class="border rounded p-3 mb-3" id="item-' . $n . '"><legend class="fs-6 fw-medium float-none w-auto px-1 mb-1">'
+                . get_string('nc_quiz_item', 'local_chatbot', $n) . ' <span class="text-muted small fw-normal">· '
+                . get_string('nc_quiz_' . ($it['tipo'] === 'minicaso' ? 'minicaso' : 'conceptual'), 'local_chatbot') . ' · '
+                . get_string('nc_quiz_criterio', 'local_chatbot', s((string) $it['criterio'])) . '</span></legend><p class="mb-2">'
+                . centro_recursos::highlight_review_marks(s((string) $it['enunciado'])) . '</p>';
+            foreach (nucleo_quiz::LETRAS as $l) {
+                $id = 'q' . $n . $l;
+                $html .= '<div class="form-check mb-1"><input class="form-check-input" type="radio" name="r' . $n . '" value="' . $l
+                    . '" id="' . $id . '" required><label class="form-check-label" for="' . $id . '"><strong>' . $l . ')</strong> '
+                    . s((string) $it['alternativas'][$l]) . '</label></div>';
+            }
+            $html .= '</fieldset>';
+        }
+        return $html . '<button class="btn btn-primary" type="submit">' . get_string('nc_quiz_enviar', 'local_chatbot') . '</button></form>';
+    }
+
+    /**
+     * El resultado de un intento: correctas, el primer intento por criterio (el que cuenta para el PDP, documento 5, 2.1) y cada
+     * item con la respuesta de la persona, la correcta y la realimentacion de cada alternativa.
+     *
+     * @param array $items Items vigentes.
+     * @param int $unidad
+     * @param \stdClass $intento Intento que se muestra (nucleo_quiz::attempts()).
+     * @param \stdClass $primero Primer intento.
+     * @param bool $vigente Si el intento corresponde a la version vigente del quiz.
+     * @param string $otravez URL para responder de nuevo.
+     * @param string $gift URL del archivo GIFT.
+     * @return string
+     */
+    public static function quiz_result(array $items, int $unidad, \stdClass $intento, \stdClass $primero, bool $vigente, string $otravez,
+            string $gift): string {
+        $detalle = (array) ($intento->respuestasdata['items'] ?? []);
+        $total = count($detalle) ?: nucleo_quiz::ITEMS;
+        $html = '<div class="alert alert-' . ((int) $intento->correctas * 2 >= $total ? 'success' : 'warning') . '">'
+            . get_string('nc_quiz_puntaje', 'local_chatbot', (object) ['correctas' => (int) $intento->correctas, 'total' => $total,
+            'numero' => (int) $intento->numero]) . '</div>';
+        $html .= '<h3 class="h6">' . get_string('nc_quiz_criterio_titulo', 'local_chatbot') . '</h3><div class="table-responsive">'
+            . '<table class="table table-sm table-bordered align-middle"><thead class="table-light"><tr>';
+        foreach (['criterio', 'items', 'correctas', 'resultado'] as $col) {
+            $html .= '<th scope="col" class="small">' . get_string('nc_quiz_col_' . $col, 'local_chatbot') . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        foreach ($primero->porcriteriodata as $c => $x) {
+            $mal = count((array) ($x['incorrectas'] ?? []));
+            $brecha = !empty($x['brecha']);
+            $html .= '<tr><td class="small">' . s($c . ' ' . (nucleo_unidades::UNIDADES[$unidad]['criterios'][$c] ?? '')) . '</td>'
+                . '<td class="small text-center">' . (int) $x['total'] . '</td><td class="small text-center">' . ((int) $x['total'] - $mal)
+                . '</td><td class="small' . ($brecha ? ' fw-bold' : '') . '">' . get_string($brecha ? 'nc_quiz_brecha' : 'nc_quiz_sin_brecha',
+                'local_chatbot') . '</td></tr>';
+        }
+        $html .= '</tbody></table></div><p class="small text-muted">' . get_string('nc_quiz_primero_nota', 'local_chatbot') . '</p>';
+        if (!$vigente) {
+            $html .= '<div class="alert alert-info small">' . get_string('nc_quiz_version_cambio', 'local_chatbot') . '</div>';
+        } else {
+            foreach ($items as $it) {
+                $n = (int) $it['n'];
+                $elegida = (string) ($detalle[$n]['elegida'] ?? '');
+                $bien = $elegida === $it['correcta'];
+                $html .= '<div class="border rounded p-3 mb-3 ' . ($bien ? 'border-success' : 'border-danger') . '" id="item-' . $n . '">'
+                    . '<div class="small text-muted mb-1">' . get_string('nc_quiz_item', 'local_chatbot', $n) . ' · '
+                    . get_string('nc_quiz_criterio', 'local_chatbot', s((string) $it['criterio'])) . ' · <strong class="'
+                    . ($bien ? 'text-success' : 'text-danger') . '">' . get_string($bien ? 'nc_quiz_bien' : 'nc_quiz_mal', 'local_chatbot')
+                    . '</strong></div><p class="mb-2 fw-medium">' . centro_recursos::highlight_review_marks(s((string) $it['enunciado']))
+                    . '</p><ul class="list-unstyled mb-0">';
+                foreach (nucleo_quiz::LETRAS as $l) {
+                    $correcta = $l === $it['correcta'];
+                    $suya = $l === $elegida;
+                    $html .= '<li class="mb-2 ps-2" style="border-left: 3px solid ' . ($correcta ? '#198754' : ($suya ? '#dc3545' : '#dee2e6'))
+                        . ';"><div>' . ($correcta ? '✓ ' : ($suya ? '✗ ' : '')) . '<strong>' . $l . ')</strong> '
+                        . s((string) $it['alternativas'][$l]) . ($suya ? ' <span class="badge bg-secondary">'
+                        . get_string('nc_quiz_su_respuesta', 'local_chatbot') . '</span>' : '') . '</div><div class="small text-muted">'
+                        . s((string) $it['realimentacion'][$l]) . '</div></li>';
+                }
+                $html .= '</ul></div>';
+            }
+        }
+        return $html . '<div class="d-flex flex-wrap gap-2 mb-2"><a class="btn btn-outline-primary" href="' . s($otravez) . '">'
+            . get_string('nc_quiz_otra_vez', 'local_chatbot') . '</a><a class="btn btn-outline-secondary" href="' . s($gift) . '">'
+            . get_string('nc_quiz_gift', 'local_chatbot') . '</a></div>';
+    }
+
+    /**
      * Sintesis de evidencia del PDP: las ocho dimensiones con el resultado de cada fuente y la brecha (documento 5, 3.1 y 7.1).
      *
      * @param array $evidencia De nucleo_pdp::evidence().

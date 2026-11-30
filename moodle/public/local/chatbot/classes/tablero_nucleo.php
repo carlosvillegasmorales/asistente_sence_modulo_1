@@ -229,11 +229,17 @@ class tablero_nucleo {
         $quiz = [];
         $unidades = [];
         $quizt = 0;
+        // Por posicion del item (cada posicion conserva su criterio): si la persona acerto en el primer intento.
+        $quizitems = [];
         foreach ((array) ($d['intentos'] ?? []) as $i) {
             if ((int) $i['numero'] === 1) {
                 $unidades[] = (int) $i['unidad'];
                 $quiz[(int) $i['unidad']] = (array) $i['porcriterio'];
                 $quizt = max($quizt, (int) ($i['timecreated'] ?? 0));
+                foreach ((array) ($i['respuestas']['items'] ?? []) as $n => $x) {
+                    $quizitems[(int) $i['unidad']][(int) $n] = ['criterio' => (string) ($x['criterio'] ?? ''),
+                        'ok' => ($x['elegida'] ?? '') !== '' && ($x['elegida'] ?? '') === ($x['correcta'] ?? '')];
+                }
             }
         }
         $brechas = nucleo_pdp::quiz_gaps($quiz);
@@ -408,6 +414,7 @@ class tablero_nucleo {
             'partef' => $diagok ? array_values((array) ($diag['f'] ?? [])) : [],
             'revision_diag' => ($ajustes['diagnostico']['solicitudes'] ?? 0) > 0,
             'quiz' => $brechas,
+            'quiz_items' => $quizitems,
             'ruta_actividad' => max($ruta, $quizt, (int) ($tiempos[3]['hab'] ?? 0)),
             'mi_analisis' => $mianalisis,
             'coherencia' => $coherencia,
@@ -659,6 +666,27 @@ class tablero_nucleo {
             $analisis['con'] += $h['mi_analisis']['con'];
         }
         ksort($quiz);
+        // Errores recurrentes por item: personas que eligen una alternativa incorrecta en el primer intento ÷ personas que
+        // responden, por posicion (las alternativas cambian de persona a persona; la posicion conserva criterio y tipo).
+        $porpos = [];
+        foreach ($hechos as $h) {
+            foreach ((array) ($h['quiz_items'] ?? []) as $u => $items) {
+                foreach ($items as $n => $x) {
+                    $k = $porpos[$u][$n] ?? ['criterio' => (string) $x['criterio'], 'respondieron' => 0, 'incorrectas' => 0];
+                    $k['respondieron']++;
+                    $k['incorrectas'] += $x['ok'] ? 0 : 1;
+                    $porpos[$u][$n] = $k;
+                }
+            }
+        }
+        ksort($porpos);
+        foreach ($porpos as $u => $items) {
+            ksort($items);
+            foreach ($items as $n => $x) {
+                $items[$n]['pct'] = self::pct($x['incorrectas'], $x['respondieron']);
+            }
+            $porpos[$u] = $items;
+        }
         // D. Proyecto integrador.
         $proyectos = array_values(array_filter($hechos, static function($h) {
             return $h['proyecto']['evaluado'];
@@ -765,8 +793,8 @@ class tablero_nucleo {
                 'tasa_cierre' => self::pct($cerrados, $conperfil), 'cerrados' => $cerrados],
             'b' => ['perfil' => $perfil, 'con_diagnostico' => $nd, 'niveles' => $niveles, 'alertas' => $alertas, 'partef' => $partef,
                 'revision' => self::pct($revdiag, $nd)],
-            'c' => ['quiz' => $quiz, 'mi_analisis' => $analisis + ['pct' => self::pct($analisis['con'], $analisis['casos'])],
-                'coherencia' => $coherencia],
+            'c' => ['quiz' => $quiz, 'items' => $porpos, 'mi_analisis' => $analisis + ['pct' => self::pct($analisis['con'],
+                $analisis['casos'])], 'coherencia' => $coherencia],
             'd' => ['proyectos' => count($proyectos), 'promedio' => self::mean($totales), 'bandas' => $bandas, 'rubrica' => $rubrica,
                 'auto' => $auto + ['pct' => self::pct($auto['difieren'], $auto['criterios'])], 'entregados' => $entregados,
                 'revisadas' => $revisadas, 'pct_revisadas' => self::pct($revisadas, $entregados), 'diferencia' => self::mean($difs)],
@@ -1063,9 +1091,11 @@ class tablero_nucleo {
                 $toca($d, (int) $r->userid, (int) $r->timemodified);
             }
         }
-        foreach ($DB->get_records('local_chatbot_nucleo_intento', $donde, '', 'id, userid, unidad, numero, porcriterio, timecreated') as $r) {
+        foreach ($DB->get_records('local_chatbot_nucleo_intento', $donde, '', 'id, userid, unidad, numero, respuestas, porcriterio, '
+                . 'timecreated') as $r) {
             if (isset($d[(int) $r->userid])) {
                 $d[(int) $r->userid]['intentos'][] = ['unidad' => (int) $r->unidad, 'numero' => (int) $r->numero,
+                    'respuestas' => (array) json_decode((string) $r->respuestas, true),
                     'porcriterio' => (array) json_decode((string) $r->porcriterio, true), 'timecreated' => (int) $r->timecreated];
                 $toca($d, (int) $r->userid, (int) $r->timecreated);
             }

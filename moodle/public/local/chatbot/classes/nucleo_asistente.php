@@ -173,12 +173,36 @@ class nucleo_asistente {
             . 'tablas cuando ordenen la respuesta, alternativas descartadas cuando la tarea pide seleccionar y «Errores frecuentes» '
             . 'de las dimensiones con brecha (40 a 80 palabras).' . "\n"
             . '- Si la persona escribió su análisis, la plataforma lo muestra al lado: no lo comente ni lo califique.',
+        // Especificacion TI, 7.1, opcion A: quiz interactivo en la pagina; el GIFT lo arma la plataforma desde este JSON.
+        4 => '- Entregue solo el quiz formativo (etapa 4), con el formato y las reglas del documento 2.9, sección 5; los quizzes de los '
+            . 'documentos de referencia de la unidad (sección 3) son el modelo de calidad. La plataforma lo publica como quiz '
+            . 'interactivo, con realimentación inmediata, y arma también el archivo GIFT: no lo escriba.' . "\n"
+            . '- Responda SOLO con un objeto JSON, sin texto antes ni después, con esta forma: {"items": [{"n": 1, "criterio": "1.1", '
+            . '"tipo": "conceptual", "enunciado": "…", "alternativas": {"a": "…", "b": "…", "c": "…", "d": "…"}, "correcta": "c", '
+            . '"realimentacion": {"a": "…", "b": "…", "c": "…", "d": "…"}, "diversidad": false}, …]}.' . "\n"
+            . '- Diez ítems, con el criterio y el tipo de la tabla «ÍTEMS DEL QUIZ» de abajo: los ítems 1 a 5 son conceptuales y los '
+            . '6 a 10, minicasos de transferencia («tipo»: "conceptual" o "minicaso").' . "\n"
+            . '- Minicasos: situaciones distintas de las del caso de la persona (va abajo), ambientadas en su sector y su modalidad; '
+            . 'la mejor alternativa depende de una condición del enunciado. Según el nivel de la unidad: una condición determinante '
+            . '(inicial), dos condiciones (intermedio) o varias condiciones que hay que ponderar (avanzado). Al menos un minicaso '
+            . 'incluye una condición de diversidad del grupo (P7): márquelo con "diversidad": true.' . "\n"
+            . '- Alternativas plausibles, de extensión y estructura similares y sin términos absolutos (siempre, nunca, únicamente); '
+            . 'la correcta no es la más larga ni la más detallada; las incorrectas representan errores frecuentes de la práctica. '
+            . 'Cada letra es la correcta dos o tres veces.' . "\n"
+            . '- «realimentacion»: una o dos frases por alternativa. En la correcta, por qué lo es, con la página de EDECOMP cuando '
+            . 'corresponda; en cada incorrecta, qué error representa. No nombre las letras de las otras alternativas: la '
+            . 'plataforma puede cambiar su orden.' . "\n"
+            . '- En el quiz no se usa la marca REVISAR: elija situaciones que no dependan de datos técnicos, normativos o de '
+            . 'seguridad del sector que requieran confirmación.' . "\n"
+            . '- En un ajuste, cambie solo el ítem o el aspecto que la solicitud menciona y devuelva los demás ítems sin cambios. Si '
+            . 'una regla impide el ajuste (por ejemplo, cambiar un criterio o la clave), devuelva el quiz sin cambios y agregue '
+            . '"regla": "la regla que lo impide, en una frase".',
     ];
 
     /**
      * Tarea de la libreria, bloque del prompt maestro, unidad y etapa de un tipo de pagina. Funcion pura.
      *
-     * @param string $tipo bienvenida, diagnostico o uXeY (etapas 1 a 3 de la ruta; el quiz, etapa 4, aun no se genera).
+     * @param string $tipo bienvenida, diagnostico, uXeY (etapas 1 a 4 de la ruta), proyecto, pdp, sus apoyos o articulacion.
      * @return array|null [tarea, bloque, unidad, etapa] o null si el tipo no se genera.
      */
     public static function task_of(string $tipo): ?array {
@@ -189,10 +213,21 @@ class nucleo_asistente {
             // La tarea de la libreria depende de la unidad de la dimension de la meta (n5u1 a n5u4): la fija generate().
             return ['n5', 'p5', 0, 0];
         }
-        if (preg_match('/^u([1-4])e([1-3])$/', $tipo, $m)) {
+        if (preg_match('/^u([1-4])e([1-4])$/', $tipo, $m)) {
             return ['n3u' . $m[1] . 'e' . $m[2], 'p3', (int) $m[1], (int) $m[2]];
         }
         return null;
+    }
+
+    /**
+     * Si el asistente entrega la pagina en JSON (la plataforma la arma): el PDP, el proyecto, la articulacion y el quiz de cada
+     * unidad. Funcion pura.
+     *
+     * @param string $tipo
+     * @return bool
+     */
+    public static function is_json(string $tipo): bool {
+        return in_array($tipo, self::JSON, true) || (bool) preg_match('/^u[1-4]e4$/', $tipo);
     }
 
     /**
@@ -271,12 +306,12 @@ class nucleo_asistente {
      *
      * @param array $estado Entrada de ruta_nucleo::model() (state()).
      * @param int $unidad
-     * @param int $etapa 1 a 3.
+     * @param int $etapa 1 a 4 (el quiz se abre con la propuesta de solucion confirmada).
      * @return bool
      */
     public static function stage_open(array $estado, int $unidad, int $etapa): bool {
         $modelo = ruta_nucleo::model($estado);
-        if ($unidad < 1 || $unidad > nucleo::UNIDADES || $etapa < 1 || $etapa > 3 || $modelo['unidades'][$unidad]['locked']) {
+        if ($unidad < 1 || $unidad > nucleo::UNIDADES || $etapa < 1 || $etapa > 4 || $modelo['unidades'][$unidad]['locked']) {
             return false;
         }
         return $etapa === 1 || in_array($etapa - 1, array_map('intval', (array) (($estado['etapas'] ?? [])[$unidad] ?? [])), true);
@@ -293,7 +328,7 @@ class nucleo_asistente {
      */
     public static function build_prompt(string $tipo, array $c): string {
         $b = nucleo_prompt::BLOQUES;
-        [, $bloque, , $etapa] = self::task_of($tipo);
+        [, $bloque, $unidad, $etapa] = self::task_of($tipo);
         $partes = [$b['rol'], $b['interaccion'], $b['gobernanza'], $b['economia'], $b['formato'], $b[$bloque], $b['calidad']];
         $ajustes = trim((string) ($c['ajustes'] ?? ''));
         if ($ajustes !== '') {
@@ -321,6 +356,14 @@ class nucleo_asistente {
             $datos[] = 'CASO VIGENTE DE LA PERSONA (etapa 2), cuyas tareas debe responder:';
             $datos[] = (string) ($c['caso'] ?? '');
         }
+        if ($etapa === 4) {
+            $datos[] = 'ÍTEMS DEL QUIZ (orden, criterio y tipo fijos, como en los documentos de referencia):';
+            $datos[] = nucleo_quiz::layout_text($unidad);
+            if (trim((string) ($c['caso'] ?? '')) !== '') {
+                $datos[] = 'CASO DE LA PERSONA (etapa 2; los minicasos deben ser situaciones distintas):';
+                $datos[] = (string) $c['caso'];
+            }
+        }
         if ($tipo === 'bienvenida') {
             $datos[] = 'CALENDARIO ESTIMADO (calculado por la plataforma):';
             $datos[] = (string) ($c['calendario'] ?? '');
@@ -332,13 +375,21 @@ class nucleo_asistente {
         if ($ajustes !== '') {
             $datos[] = 'SOLICITUD DE AJUSTE DE LA PERSONA (regenere solo lo pedido, si es compatible con las reglas):';
             $datos[] = $ajustes;
-            if (!in_array($tipo, self::JSON, true)) {
+            if (!self::is_json($tipo)) {
                 // Especificacion TI, flujo 8: «version ajustada del elemento, o explicacion de la regla que lo impide».
                 $datos[] = 'Si una regla impide el ajuste, entregue la versión vigente sin cambios y termine con la marca '
                     . '[[REGLA: la regla que lo impide, en una frase]].';
             }
             $datos[] = 'VERSIÓN VIGENTE DE LA PÁGINA:';
             $datos[] = (string) ($c['actual'] ?? '');
+        }
+        if (trim((string) ($c['correcciones'] ?? '')) !== '') {
+            // El codigo reviso la version anterior (nucleo_quiz::issues()) y pide corregirla una vez.
+            $datos[] = 'REVISIÓN DE LA PLATAFORMA: la versión anterior (abajo) no cumple estas reglas del documento 2.9. Corríjala y '
+                . 'entregue el quiz completo, con los diez ítems:';
+            $datos[] = (string) $c['correcciones'];
+            $datos[] = 'VERSIÓN ANTERIOR:';
+            $datos[] = (string) ($c['quiz_anterior'] ?? '');
         }
         $partes[] = implode("\n", $datos);
         return implode("\n\n", $partes);
@@ -648,6 +699,17 @@ class nucleo_asistente {
                     $c['caso'] = html_to_text((string) $caso->contenido, 0, false);
                     $huella[] = $base = sha1((string) $caso->contenido);
                 }
+                if ($etapa === 4) {
+                    // Los minicasos deben ser situaciones distintas del caso de la persona (documento 2.9, 5.1).
+                    $caso = self::get_page((int) $fila->userid, (int) $fila->courseid, nucleo::stage_type($unidad, 2));
+                    if ($caso && trim((string) $caso->contenido) !== '') {
+                        $c['caso'] = html_to_text((string) $caso->contenido, 0, false);
+                    }
+                    if (trim((string) $fila->ajustes) !== '') {
+                        // En un ajuste, la version vigente es el quiz completo, con su clave y su realimentacion.
+                        $c['actual'] = nucleo_quiz::json(nucleo_quiz::items($fila));
+                    }
+                }
             }
         }
         $libreria = kb_router::select_known(kb_store::documents(kb_store::AMBITO_NUCLEO), $tarea[0], null)['texto'];
@@ -657,6 +719,19 @@ class nucleo_asistente {
         $resultado = exante::generate_steady($contenido, self::MAX_SEGUNDOS - 20, $modelo, false);
         if (isset($resultado['error'])) {
             return [self::ERROR, ['error' => 'servicio']];
+        }
+        if ($etapa === 4) {
+            // Si el quiz no cumple los controles, se pide una vez mas, con su propio plazo.
+            $pedir = static function(array $c2) use ($fila, $libreria, $modelo): ?string {
+                global $DB;
+                \core_php_time_limit::raise(self::MAX_SEGUNDOS);
+                $DB->set_field('local_chatbot_nucleo_pagina', 'timemodified', time(), ['id' => $fila->id]);
+                $r = exante::generate_steady([['role' => 'user', 'parts' => exante::request_parts(self::build_prompt((string) $fila->tipo,
+                    $c2), [], $libreria, ux::on('libreriaruta'))]], self::MAX_SEGUNDOS - 20, $modelo, false);
+                return isset($r['error']) ? null : gemini_client::extract_text($r);
+            };
+            return self::apply_quiz($fila, $c, gemini_client::extract_text($resultado), $pedir, $unidad, $nivel, $perfil, $huella,
+                (string) $modelo);
         }
         if ($fila->tipo === 'pdp') {
             // Metas redactadas en JSON: el codigo las guarda en cada meta y pide los apoyos.
@@ -910,6 +985,66 @@ class nucleo_asistente {
             $anterior = $previa ? (array) json_decode((string) $previa->evaluacion, true) : null;
         }
         return ['eval' => $eval, 'html' => nucleo_proyecto::feedback_html($eval, $datos, (int) $v->version, $anterior, $prioridades)];
+    }
+
+    /**
+     * Publica el quiz de una unidad (etapa 4): lo revisa con el codigo (nucleo_quiz::review()), pide una version corregida si
+     * no cumple los controles y guarda los items. Con intentos ya registrados, la etapa sigue confirmada.
+     *
+     * @param \stdClass $fila Pagina uXe4.
+     * @param array $c Datos del pedido.
+     * @param string|null $texto Respuesta del modelo (JSON).
+     * @param callable $pedir Pide otra version: function(array $c): ?string.
+     * @param int $unidad
+     * @param string $nivel Nivel de la unidad.
+     * @param \stdClass $perfil
+     * @param array $huella
+     * @param string $modelo
+     * @return array [estado, campos de la pagina].
+     */
+    private static function apply_quiz(\stdClass $fila, array $c, ?string $texto, callable $pedir, int $unidad, string $nivel,
+            \stdClass $perfil, array $huella, string $modelo): array {
+        global $DB;
+        $vigentes = nucleo_quiz::items($fila);
+        $q = nucleo_quiz::review($texto, $unidad);
+        $corregido = false;
+        $regla = null;
+        if ($q !== null && $q['regla'] !== null && trim((string) $fila->ajustes) !== '' && $vigentes) {
+            // El asistente explico la regla que impide el ajuste: el quiz queda como estaba y la solicitud, explicada.
+            $regla = $q['regla'];
+            $q = ['items' => $vigentes, 'regla' => $regla, 'problemas' => nucleo_quiz::issues($vigentes, $unidad)];
+            $ultimo = $DB->get_records('local_chatbot_nucleo_ajuste', ['paginaid' => $fila->id], 'id DESC', 'id', 0, 1);
+            if ($ultimo) {
+                $DB->update_record('local_chatbot_nucleo_ajuste', (object) ['id' => reset($ultimo)->id, 'estado' => 'rechazado',
+                    'respuesta' => $regla, 'timemodified' => time()]);
+            }
+        } else {
+            $correcciones = nucleo_quiz::corrections_text($q === null ? ['estructura' => []] : $q['problemas']);
+            if ($correcciones !== '') {
+                $segunda = nucleo_quiz::review($pedir($c + ['correcciones' => $correcciones, 'quiz_anterior' => $q !== null
+                    ? nucleo_quiz::json($q['items']) : \core_text::substr((string) $texto, 0, 20000)]), $unidad);
+                $corregido = $segunda !== null;
+                $q = nucleo_quiz::better($q, $segunda);
+            }
+        }
+        if ($q === null) {
+            return [self::ERROR, ['error' => 'quiz']];
+        }
+        $avisos = [];
+        foreach (array_keys($q['problemas']) as $k) {
+            $avisos[] = 'quiz_' . $k;
+        }
+        $intentos = $DB->record_exists('local_chatbot_nucleo_intento', ['paginaid' => $fila->id]);
+        $nota = nucleo_perfil::context_note($perfil->data, $nivel !== '' ? get_string('nc_nivel_' . $nivel, 'local_chatbot') : '');
+        return [self::LISTO, ['contenido' => nucleo_quiz::html($q['items']), 'estructurado' => json_encode(['items' => $q['items']],
+            JSON_UNESCAPED_UNICODE), 'estado' => $intentos ? nucleo::ACEPTADO : nucleo::BORRADOR, 'error' => null,
+            'nivel' => $nivel ?: null, 'revisar' => 0,
+            // Si el quiz no cambio (regla), los intentos registrados siguen correspondiendo a esta version.
+            'version' => (int) $fila->version + ($regla !== null ? 0 : 1), 'huella' => sha1(implode('|', $huella)),
+            'contexto' => json_encode(['nota' => $nota, 'perfilversion' => (int) $perfil->version, 'base' => '', 'avisos' => $avisos,
+                'marcas' => 0, 'corregido' => $corregido] + ($regla !== null ? ['regla' => $regla] : []), JSON_UNESCAPED_UNICODE),
+            'modelo' => $modelo, 'promptversion' => self::PROMPT_VERSION . '/' . nucleo_prompt::HUELLA]
+            + ($intentos ? [] : ['timeaccepted' => 0])];
     }
 
     /**

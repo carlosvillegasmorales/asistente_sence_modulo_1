@@ -14,7 +14,8 @@
  *
  * Pestana 1: condiciones de uso de la IA, ficha de perfil (P1 a P13) y pagina de bienvenida del asistente con el calendario
  * calculado por el codigo. Pestana 2: diagnostico autoaplicado (un solo envio), matriz de brechas calculada por el codigo y
- * sintesis del asistente. Pestana 3: etapas 1 a 3 de cada unidad. Pestana 4: problema propuesto contextualizado por el codigo,
+ * sintesis del asistente. Pestana 3: etapas 1 a 4 de cada unidad; la 4 es el quiz interactivo (el primer intento completa la
+ * unidad; &nuevo=1 responde de nuevo; action=gift descarga el GIFT). Pestana 4: problema propuesto contextualizado por el codigo,
  * formulario A a G con archivo complementario, realimentacion de cada version (la IA asigna niveles y redacta; el codigo suma,
  * fija el nivel de integracion, el contraste y las brechas) y una version revisada. Pestana 5 (&meta=ID abre el apoyo de una meta): preferencia
  * de apoyo, PDP con la evidencia, las metas y los apoyos calculados por el codigo y redactados por el asistente, edicion,
@@ -37,6 +38,7 @@ use local_chatbot\nucleo_form;
 use local_chatbot\nucleo_pdp;
 use local_chatbot\nucleo_perfil;
 use local_chatbot\nucleo_proyecto;
+use local_chatbot\nucleo_quiz;
 use local_chatbot\profile;
 use local_chatbot\ruta_nucleo;
 
@@ -89,9 +91,49 @@ $url = static function(int $p, array $mas = []) use ($courseid): moodle_url {
     return new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $courseid, 'pestana' => $p] + $mas);
 };
 
+// --- El quiz de una unidad en formato GIFT, para el banco de preguntas de Moodle (documento 2.9, 5.3; descarga opcional) ---
+if ($action === 'gift') {
+    $fila = $DB->get_record('local_chatbot_nucleo_pagina', ['id' => required_param('id', PARAM_INT), 'userid' => $USER->id,
+        'courseid' => $courseid]);
+    if (!$fila || !preg_match('/^u([1-4])e4$/', (string) $fila->tipo, $m) || $fila->generacion !== nucleo_asistente::LISTO
+            || count(nucleo_quiz::items($fila)) !== nucleo_quiz::ITEMS) {
+        redirect($url(3));
+    }
+    send_file(nucleo_quiz::gift(nucleo_quiz::items($fila), (int) $m[1]), 'quiz_unidad_' . $m[1] . '.gift.txt', 0, 0, true, true,
+        'text/plain');
+}
+
 // --- Acciones con formulario ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
     require_sesskey();
+    // Pestana 3, etapa 4: la persona responde el quiz. El primer intento completa la unidad y cuenta para el PDP.
+    if ($action === 'quizresp') {
+        $vuelta = $url(3, ['unidad' => $unidad, 'etapa' => 4]);
+        if (!nucleo_asistente::stage_open(ruta_nucleo::state($USER->id, $courseid), $unidad, 4)) {
+            redirect($url(3, ['unidad' => $unidad]));
+        }
+        $fila = $DB->get_record('local_chatbot_nucleo_pagina', ['id' => optional_param('id', 0, PARAM_INT), 'userid' => $USER->id,
+            'courseid' => $courseid, 'tipo' => nucleo::stage_type($unidad, 4)]);
+        if (!$fila) {
+            redirect($vuelta);
+        }
+        $items = nucleo_quiz::items($fila);
+        $respuestas = [];
+        foreach ($items as $it) {
+            $respuestas[(int) $it['n']] = optional_param('r' . (int) $it['n'], '', PARAM_ALPHA);
+        }
+        $faltan = nucleo_quiz::missing_answers($items, $respuestas);
+        if ($faltan) {
+            redirect(new moodle_url($vuelta, ['nuevo' => 1]), get_string('nc_quiz_faltan', 'local_chatbot', count($faltan)), null,
+                \core\output\notification::NOTIFY_WARNING);
+        }
+        $intento = nucleo_quiz::submit((int) $fila->id, $USER->id, $respuestas);
+        if (!$intento) {
+            redirect($vuelta);
+        }
+        redirect(new moodle_url($vuelta, null, 'resultado'), get_string((int) $intento->numero === 1 ? 'nc_quiz_completada'
+            : 'nc_quiz_registrado', 'local_chatbot', $unidad), null, \core\output\notification::NOTIFY_SUCCESS);
+    }
     if ($action === 'perfil') {
         $raw = [];
         foreach (nucleo_perfil::fields() as $id => $c) {
@@ -367,8 +409,9 @@ $PAGE->set_url($url($pestana, $unidad ? ['unidad' => $unidad] : []));
  * @param string $comentario Rotulo de la seccion editable de la persona ('' si la pagina no la lleva).
  * @param array $extra Parametros de la pantalla que se conservan (unidad, etapa, meta).
  * @param array $opciones botones (accion => rotulo: botones propios en el formulario de la seccion editable), confirmar (bool,
- *        por defecto true), cerrada (bool: la seccion editable se muestra sin formulario), ajustes (bool, por defecto true) y
- *        plegar (rotulo: pliega la «Respuesta comentada»).
+ *        por defecto true), cerrada (bool: la seccion editable se muestra sin formulario), ajustes (bool, por defecto true),
+ *        plegar (rotulo: pliega la «Respuesta comentada»), cuerpo (HTML que la plataforma muestra en lugar del contenido: el
+ *        quiz interactivo) y marcas (bool, por defecto true: confirmar o corregir las marcas [REVISAR]).
  * @return string
  */
 function local_chatbot_nucleo_pagina(?\stdClass $fila, int $pestana, string $antes = '', string $despues = '',
@@ -409,7 +452,8 @@ function local_chatbot_nucleo_pagina(?\stdClass $fila, int $pestana, string $ant
     if ($nota !== '') {
         $html .= '<p class="small text-muted border-bottom pb-2 mb-3">' . get_string('nc_nota_contexto', 'local_chatbot') . ' ' . $nota . '</p>';
     }
-    $cuerpo = centro_recursos::highlight_review_marks((string) $fila->contenido);
+    $cuerpo = isset($opciones['cuerpo']) ? (string) $opciones['cuerpo']
+        : centro_recursos::highlight_review_marks((string) $fila->contenido);
     if (!empty($opciones['plegar'])) {
         $cuerpo = nucleo_pdp::fold_answer($cuerpo, (string) $opciones['plegar'], (string) ($opciones['plegar_titulo']
             ?? 'Respuesta comentada'), !empty($opciones['plegar_abierto']));
@@ -422,7 +466,7 @@ function local_chatbot_nucleo_pagina(?\stdClass $fila, int $pestana, string $ant
     $html .= '<div class="nucleo-producto">' . $cuerpo . '</div>' . $despues . '</div></div>';
 
     // Marcas [REVISAR]: confirmar el dato o corregirlo.
-    $marcas = centro_recursos::extract_review_marks((string) $fila->contenido);
+    $marcas = ($opciones['marcas'] ?? true) ? centro_recursos::extract_review_marks((string) $fila->contenido) : [];
     if ($marcas) {
         $html .= '<div class="card border-warning mb-3"><div class="card-body"><h5 class="h6">'
             . get_string('nc_marcas_titulo', 'local_chatbot', count($marcas)) . '</h5><p class="small text-muted">'
@@ -607,7 +651,7 @@ if ($modelo['pasos'][$pestana]['locked']) {
         echo '<ul class="nav nav-pills flex-wrap gap-1 mb-3">';
         foreach (nucleo::ETAPAS as $k => $clave) {
             $hecha = in_array($k, $aceptadas, true);
-            $abierta = $k === 4 ? ($hecha || in_array(3, $aceptadas, true)) : ($hecha || nucleo_asistente::stage_open($estado, $unidad, $k));
+            $abierta = $hecha || nucleo_asistente::stage_open($estado, $unidad, $k);
             $rotulo = ($hecha ? '✓ ' : ($abierta ? '' : '🔒 ')) . $k . '. ' . get_string('nc_stage' . $k, 'local_chatbot');
             echo '<li class="nav-item">' . ($abierta ? '<a class="nav-link' . ($k === $etapa ? ' active' : '') . '" href="'
                 . $url(3, ['unidad' => $unidad, 'etapa' => $k])->out() . '">' . $rotulo . '</a>'
@@ -626,11 +670,8 @@ if ($modelo['pasos'][$pestana]['locked']) {
         }
         $encabezado .= '</ul></div></div>';
         $extra = ['unidad' => $unidad, 'etapa' => $etapa];
-        if ($etapa === 4) {
-            echo $encabezado . $OUTPUT->notification(get_string('nc_quiz_proximamente', 'local_chatbot'), 'info');
-        } else if (!nucleo_asistente::stage_open($estado, $unidad, $etapa)) {
-            echo $encabezado . $OUTPUT->notification(get_string('nc_etapa_previa', 'local_chatbot'), 'warning');
-        } else {
+        $fila = null;
+        if (nucleo_asistente::stage_open($estado, $unidad, $etapa)) {
             $tipo = nucleo::stage_type($unidad, $etapa);
             $fila = nucleo_asistente::get_page($USER->id, $courseid, $tipo);
             if (!$fila) {
@@ -645,6 +686,29 @@ if ($modelo['pasos'][$pestana]['locked']) {
                 }
                 $encabezado .= '</ul></div>';
             }
+        }
+        if (!$fila) {
+            echo $encabezado . $OUTPUT->notification(get_string('nc_etapa_previa', 'local_chatbot'), 'warning');
+        } else if ($etapa === 4) {
+            // Quiz interactivo (Especificacion TI, 7.1, opcion A): responder, ver la realimentacion y responder de nuevo.
+            $cuerpo = null;
+            $items = $fila->generacion === nucleo_asistente::LISTO ? nucleo_quiz::items($fila) : [];
+            if (count($items) === nucleo_quiz::ITEMS) {
+                $intentos = nucleo_quiz::attempts((int) $fila->id);
+                $ultimo = $intentos ? end($intentos) : null;
+                $ultimourl = (new moodle_url($url(3, $extra), null, 'resultado'))->out(false);
+                if (!$ultimo || optional_param('nuevo', 0, PARAM_BOOL)) {
+                    $cuerpo = nucleo_form::quiz_form($items, $url(3, $extra)->out(false), ['id' => (int) $fila->id],
+                        $ultimo ? $ultimourl : '');
+                } else {
+                    $cuerpo = '<div id="resultado"></div>' . nucleo_form::quiz_result($items, $unidad, $ultimo, reset($intentos),
+                        (int) ($ultimo->respuestasdata['version'] ?? 0) === (int) $fila->version, $url(3, $extra + ['nuevo' => 1])->out(false),
+                        (new moodle_url('/local/chatbot/nucleo.php', ['courseid' => $courseid, 'action' => 'gift', 'id' => (int) $fila->id]))->out(false));
+                }
+            }
+            echo local_chatbot_nucleo_pagina($fila, 3, $encabezado, '', '', $extra, ['confirmar' => false, 'marcas' => false]
+                + ($cuerpo !== null ? ['cuerpo' => $cuerpo] : []));
+        } else {
             $comentario = $etapa === 2 ? get_string('nc_mi_analisis', 'local_chatbot') : '';
             $analisis = '';
             if ($etapa === 3) {

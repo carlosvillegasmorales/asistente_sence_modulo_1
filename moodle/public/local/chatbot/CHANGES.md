@@ -1,5 +1,29 @@
 # Changelog
 
+## M1-v1.44.0 (2026-11-30)
+
+**Núcleo: quiz formativo de cada unidad (pestaña 3, etapa 4).** Opción A de la Especificación TI, §7.1 (la que recomienda el
+cliente): quiz interactivo dentro de la página del asistente, con realimentación inmediata por alternativa y registro del primer
+intento por criterio. Con él, cada unidad se completa y las pestañas 4 a 6 se abren para las cuentas reales. Versión `2026113014`,
+sin cambios en la base (la tabla `local_chatbot_nucleo_intento` existe desde la v1.36.0).
+
+- **El asistente genera diez ítems por persona** (documento 2.9, §5), en JSON: cinco conceptuales y cinco minicasos distintos del
+  caso de la persona, ambientados en su sector y modalidad, con la exigencia de los minicasos según el nivel de la unidad.
+- **El código hace lo que es regla fija** (`classes/nucleo_quiz.php`): ordena los ítems en sus posiciones (cada posición conserva su
+  criterio y su tipo, 3-4-3 como en los documentos de referencia), reparte la clave (cada letra correcta dos o tres veces,
+  moviendo la alternativa con su realimentación) y revisa el formato (diez ítems completos, cobertura, correcta claramente más
+  larga, minicaso con diversidad del grupo, términos absolutos). Si no cumple, pide una versión corregida una vez; lo que queda
+  se muestra como aviso.
+- **La persona responde y ve de inmediato** la respuesta correcta y la realimentación de cada alternativa; puede responder de
+  nuevo cuantas veces quiera. **El primer intento completa la unidad** y su resultado por criterio (brecha con la mitad o más de
+  los ítems incorrectos, documento 5, §2.1) es el que lee el PDP.
+- **GIFT como descarga opcional** (documento 2.9, §5.3), armado por el código desde el mismo JSON: una categoría por unidad y
+  cada pregunta con su código, su unidad y su criterio como etiquetas.
+- **Tablero**: «errores recurrentes por ítem» (personas que eligen una alternativa incorrecta en el primer intento ÷ personas que
+  responden, por posición), en la vista acumulada.
+- Ajustes del quiz por el formulario de siempre (se regenera solo lo pedido; una regla que lo impide se explica). Verificador
+  nuevo `cli/verificar_nucleo_quiz.php` (52 casos).
+
 ## M1-v1.43.1 (2026-11-30)
 
 **Núcleo: ajustes tras probar el tablero nuevo con la IA real y una sesión real.** Las alternativas a) a d) de la pregunta de la

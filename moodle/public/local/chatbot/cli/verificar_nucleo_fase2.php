@@ -63,15 +63,15 @@ local_chatbot_verificar($nombres, 'los nombres de las unidades en la barra son l
 
 // --- Tareas de cada pagina ---
 local_chatbot_verificar(A::task_of('u1e1') === ['n3u1e1', 'p3', 1, 1] && A::task_of('u4e3') === ['n3u4e3', 'p3', 4, 3]
-    && A::task_of('bienvenida') === ['n1', 'p1', 0, 0] && A::task_of('u1e4') === null && A::task_of('u5e1') === null
-    && A::task_of('otra') === null, 'cada etapa 1 a 3 pide su tarea de la librería; el quiz (etapa 4) aún no se genera');
+    && A::task_of('bienvenida') === ['n1', 'p1', 0, 0] && A::task_of('u1e4') === ['n3u1e4', 'p3', 1, 4] && A::task_of('u5e1') === null
+    && A::task_of('u1e5') === null && A::task_of('otra') === null, 'cada etapa 1 a 4 pide su tarea de la librería');
 $registradas = true;
 for ($u = 1; $u <= 4; $u++) {
-    for ($e = 1; $e <= 3; $e++) {
+    for ($e = 1; $e <= 4; $e++) {
         $registradas = $registradas && in_array(A::task_of('u' . $u . 'e' . $e)[0], kb_router::TAREAS_NUCLEO, true);
     }
 }
-local_chatbot_verificar($registradas, 'las tareas de las doce etapas están registradas en el enrutador (select_known las reconoce)');
+local_chatbot_verificar($registradas, 'las tareas de las dieciséis etapas están registradas en el enrutador (select_known las reconoce)');
 
 // --- Pedido de cada etapa ---
 $r = ['final' => 'Mis cursos se orientan a competencias.', 'f' => ['D8']];
@@ -136,12 +136,12 @@ local_chatbot_verificar(A::stage_open(['etapas' => [1 => [1]]] + $listo, 1, 2) &
     && A::stage_open(['etapas' => [1 => [1, 2]]] + $listo, 1, 3), 'cada etapa se abre con la anterior confirmada');
 local_chatbot_verificar(A::stage_open(['unidades' => [1]] + $listo, 2, 1) && !A::stage_open(['unidades' => [1]] + $listo, 3, 1),
     'con el quiz de la unidad 1 respondido se abre la unidad 2, no la 3');
-local_chatbot_verificar(!A::stage_open(['diagnostico' => false] + $listo, 1, 1) && !A::stage_open($listo, 1, 4) && !A::stage_open($listo, 0, 1),
-    'sin diagnóstico no se abre ninguna etapa; la etapa 4 y la unidad 0 no existen aquí');
+local_chatbot_verificar(!A::stage_open(['diagnostico' => false] + $listo, 1, 1) && !A::stage_open($listo, 1, 4) && !A::stage_open($listo, 0, 1)
+    && !A::stage_open($listo, 1, 5), 'sin diagnóstico no se abre ninguna etapa; el quiz espera la propuesta; la etapa 5 y la unidad 0 no existen');
 
 // --- Cadenas armadas con variables ---
 $claves = ['nc_aviso_corta', 'nc_aviso_larga', 'nc_aviso_sin_ideas', 'nc_aviso_sin_referencias', 'nc_aviso_sin_orientaciones',
-    'nc_aviso_criterios', 'nc_error_sincaso', 'nc_etapa_n', 'nc_ae', 'nc_criterios', 'nc_quiz_proximamente', 'nc_etapa_previa',
+    'nc_aviso_criterios', 'nc_error_sincaso', 'nc_etapa_n', 'nc_ae', 'nc_criterios', 'nc_etapa_previa',
     'nc_mi_analisis', 'nc_su_analisis', 'nc_caso_cambio', 'nc_avisos_titulo', 'nc_elegir_unidad'];
 $faltan = array_values(array_filter($claves, static function($k) use ($es, $en) {
     return !isset($es[$k]) || !isset($en[$k]);
@@ -150,7 +150,7 @@ local_chatbot_verificar($faltan === [], 'las cadenas de la pestaña 3 existen en
 
 printf("Casos verificados: %d | Fallidos: %d\n", $total, $fallidos);
 if ($fallidos === 0) {
-    echo "Fase 2 del Núcleo conforme: unidades, pedidos de las etapas 1 a 3, avisos de formato y apertura de las etapas.\n";
+    echo "Fase 2 del Núcleo conforme: unidades, pedidos de las etapas 1 a 4, avisos de formato y apertura de las etapas.\n";
     exit(0);
 }
 echo "Fase 2 del Núcleo NO conforme: revisar classes/nucleo_asistente.php y classes/nucleo_unidades.php.\n";

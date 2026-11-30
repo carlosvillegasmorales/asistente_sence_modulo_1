@@ -50,7 +50,7 @@ proveedor de IA, las claves de los servidores, las personas y su avance.
 |---|---|---|
 | 1. Bienvenida y perfilamiento | Condiciones de uso (con la regla de reconsentimiento de RU-CONS-002), ficha P1–P13 y calendario | Bienvenida personalizada |
 | 2. Diagnóstico | Instrumento, niveles declarado, demostrado y final, alertas, prioridades y matriz de brechas | Síntesis del diagnóstico |
-| 3. Ruta base | Unidades, aprendizaje esperado y criterios fijos, nivel de cada unidad, apertura de etapas, avisos de formato | Lectura, caso y propuesta de solución (el quiz espera la decisión D-1) |
+| 3. Ruta base | Unidades, aprendizaje esperado y criterios fijos, nivel de cada unidad, apertura de etapas, avisos de formato; en el quiz, orden de los ítems, clave repartida, controles de formato, corrección del intento, brecha por criterio y GIFT | Lectura, caso, propuesta de solución y los diez ítems del quiz con su realimentación |
 | 4. Proyecto integrador | Problema contextualizado, formulario A–G, regla 2, puntaje, nivel de integración, contraste y brechas | Nivel y realimentación de cada criterio |
 | 5. PDP y apoyos | Evidencia por dimensión, prioridades, metas, espera, apoyo de cada meta, plazo y validación | Metas, microcápsulas, casos breves, desafíos y su realimentación |
 | 6. Articulación | Resultados de los Módulos 2 y 3, dimensiones y reglas de actualización | Propuesta de actualización y próximo paso en la suite |
@@ -82,16 +82,16 @@ Quien ignora restricciones (administración, profesorado con edición) ve el cur
 1. Pestaña 1: sin aceptar las condiciones no se guarda la ficha; con la ficha completa aparece la bienvenida y el calendario.
 2. Pestaña 2: guardar a medias y volver; enviar con todo respondido; revisar la matriz de brechas y la síntesis.
 3. Pestaña 3: la unidad 1 abre la lectura; el caso y la propuesta se abren al confirmar la etapa anterior; «Mi análisis» se guarda.
-4. Pestañas 4 a 6: se abren en orden (quiz de las cuatro unidades → proyecto realimentado → PDP validado). Mientras no exista
-   el quiz (decisión D-1), se prueban con la cuenta de prueba `nucleo.prueba.pdp` del VPS propio (sin acceso web) por CLI.
+   El quiz (etapa 4) se abre al confirmar la propuesta: enviar sin responder todo avisa lo que falta; al enviar se ven la
+   respuesta correcta y la realimentación de cada alternativa; el primer intento completa la unidad y abre la siguiente;
+   «Responder de nuevo» no cambia el resultado del primer intento; «Descargar en formato GIFT» baja el archivo.
+4. Pestañas 4 a 6: se abren en orden (quiz de las cuatro unidades → proyecto realimentado → PDP validado).
 5. Pedir un ajuste en una página, confirmar y corregir una marca REVISAR, y comprobar que el tablero lo cuenta.
 6. Responder la pregunta de una microcápsula (la respuesta y la realimentación se ven al responder) y la encuesta al validar
    el PDP; con una cuenta de gestión, revisar un proyecto de la muestra en «Calidad del agente».
 
 ## Limitaciones conocidas
 
-- **El quiz de cada unidad (etapa 4) no está**: espera la decisión D-1 del cliente. Sin él ninguna unidad se completa y las
-  pestañas 4 a 6 no se abren para cuentas reales.
 - **Decisiones por confirmar con el cliente** (detalle en `docs/PLAN_MODULO1_NUEVO.md`): tramos del nivel de integración (D-5),
   correspondencia del Módulo 3 (Fases 1 y 2) con D3 a D6, la pregunta de preferencia de apoyo, la extensión de la lectura y los
   textos de condiciones y botones.

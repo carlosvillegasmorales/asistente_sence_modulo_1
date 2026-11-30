@@ -25,7 +25,7 @@ toca el libro de calificaciones.
 
 | N.º | Decisión | Recomendación | Motivo |
 |---|---|---|---|
-| D-1 ◆ | Quiz de cada unidad (Especificación TI §7.1) | **Opción A**: quiz interactivo dentro de la página del asistente, con registro del primer intento por criterio. El GIFT queda como descarga opcional. | Es la que recomienda el cliente; evita 4 cuestionarios por persona. |
+| D-1 ◆ | Quiz de cada unidad (Especificación TI §7.1) | **Opción A** (✅ construida en `M1-v1.44.0`): quiz interactivo dentro de la página del asistente, con registro del primer intento por criterio. El GIFT queda como descarga opcional. | Es la que recomienda el cliente y la sección 7 es «Decisiones para TI»: no espera una respuesta del cliente. Evita 4 cuestionarios por persona. |
 | D-2 ◆ | Actividades nativas (Elección, Base de datos, Feedback) o páginas del plugin | **Páginas del plugin**, como `ficha_exante.php`. | El cálculo queda en código y probado, el seudónimo se aplica antes de la IA y se reutilizan [REVISAR], ajustes y registro, como pide la Especificación TI §1. |
 | D-3 | Convivencia con el Módulo 1 actual | El motor nuevo se activa **por curso** (ajuste `m1curso` + interruptor `modulo1v2`). El curso 6 («Ex-Módulo 1») sigue con el motor actual mientras haya personas en él. | No rompe a las 7 personas inscritas y permite retroceder sin desplegar. |
 | D-4 ◆ | Chat flotante en el nuevo curso | Oculto en el curso del Módulo 1 nuevo («no conversa como chatbot»). | Arquitectura §9.1. |
@@ -114,9 +114,9 @@ entrada en `CHANGES.md` y revisión visual con Playwright. Se prueba primero en 
 
 ### Fase 2 — Pestaña 3: ruta formativa base (la más grande)
 
-✅ Etapas 1 a 3 construidas el 30-11-2026 (`M1-v1.38.0`): ver `CHANGES.md`. **Pendiente: el quiz (etapa 4)**, que espera la
-decisión D-1. Mientras no exista, ninguna unidad se completa (se completa al responder el quiz), así que en la pantalla solo se
-trabaja la unidad 1; las etapas de las unidades 2 a 4 se pueden generar y probar desde la línea de comandos.
+✅ Etapas 1 a 3 construidas el 30-11-2026 (`M1-v1.38.0`) y ✅ **quiz (etapa 4) el 30-11-2026 (`M1-v1.44.0`)**, opción A de la
+Especificación TI §7.1: ver `CHANGES.md`. Con el quiz, cada unidad se completa al responder su primer intento y las pestañas 4 a
+6 se abren para las cuentas reales. Falta probarlo con la IA real en el VPS propio.
 
 - 16 productos por persona (4 unidades × 4 etapas), generados **a pedido**, uno por vez, con confirmación entre etapas.
 - Nivel de la unidad por código: el menor entre sus dimensiones; una alerta de brecha no percibida fuerza el nivel inicial.
@@ -125,6 +125,8 @@ trabaja la unidad 1; las etapas de las unidades 2 a 4 se pueden generar y probar
 - **Quiz interactivo** (D-1): la IA entrega JSON; el código revisa 10 ítems, cobertura 3-4-3, cada letra correcta 2 o 3 veces,
   la correcta no es la más larga y realimentación por alternativa. Si falla, regenera una vez y si no, avisa. Guarda el
   primer intento por criterio y calcula la brecha (la mitad o más de los ítems incorrectos). GIFT como descarga opcional.
+  Construido así en `classes/nucleo_quiz.php`; además, el código **ordena** los ítems en sus posiciones (cada posición conserva
+  su criterio y su tipo) y **reparte la clave** él mismo cuando la realimentación no nombra letras.
 - Interruptor `rutabasem1`.
 
 ### Fase 3 — Pestaña 4: proyecto integrador
@@ -224,14 +226,14 @@ ahora está en la librería. Decisiones tomadas al implementar:
 
 - «Organismo ejecutor» es el campo **institución** del perfil de Moodle (la ficha no lo pide); «cohorte», los grupos del curso.
 - La pregunta de la microcápsula pasó a ser **interactiva** (el indicador «respuestas correctas» lo necesitaba).
-- «Errores recurrentes por ítem» y los demás indicadores del quiz se calcularán cuando exista el quiz (D-1).
+- «Errores recurrentes por ítem» se calcula desde la v1.44.0, **por posición**: como cada persona recibe su propio quiz, la letra
+  elegida no se puede comparar entre personas; la posición sí, porque conserva su criterio y su tipo.
 - «Por motivo» en las solicitudes de ajuste se muestra como la lista de motivos recientes: el formulario de ajustes es texto
   libre, sin categorías.
 - **Por confirmar con el cliente**: los plazos «X» de los avisos (hoy 7 días cada uno) y que «organismo ejecutor» sea la
   institución del perfil de Moodle.
 
-**Pendiente**: la prueba en el curso 10 del cliente y unir la rama a `main` (requieren la autorización del cliente y la
-decisión D-1 del quiz); el SPEC y el manual de facilitadores siguen describiendo el Módulo 1 anterior (decidir si el Núcleo entra
+**Pendiente**: la prueba en el curso 10 del cliente (requiere su autorización; la rama ya se unió a `main` el 30-11); el SPEC y el manual de facilitadores siguen describiendo el Módulo 1 anterior (decidir si el Núcleo entra
 en la misma matriz o en una propia); el proveedor de privacidad del plugin (falta para todos los módulos).
 
 ## 5. Riesgos

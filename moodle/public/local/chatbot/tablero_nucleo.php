@@ -322,6 +322,20 @@ if ($vista === 'mio') {
         $filas[] = [s($c), $p100(T::pct($x['correctas'], $x['items'])), $p100(T::pct($x['brecha'], $x['respondieron'])), $x['respondieron']];
     }
     echo $tab([$g('nc_criterios'), $g('nc_tablero_correctas'), $g('nc_tablero_con_brecha'), $g('nc_tablero_respondieron')], $filas);
+    // Errores recurrentes por item (propuesta de dashboard, grupo C), por unidad y posicion.
+    if ($p['c']['items']) {
+        echo '<p class="small fw-medium mb-1">' . $g('nc_tablero_items_titulo') . '</p><p class="small text-muted mb-1">'
+            . $g('nc_tablero_items_nota') . '</p>';
+        $filas = [];
+        foreach ($p['c']['items'] as $u => $items) {
+            foreach ($items as $n => $x) {
+                $filas[] = [get_string('nc_unit', 'local_chatbot', $u), $n, s($x['criterio']), ($x['pct'] !== null && $x['pct'] >= 50
+                    ? '<strong>' . $p100($x['pct']) . '</strong>' : $p100($x['pct'])), $x['respondieron']];
+            }
+        }
+        echo $tab([$g('nc_tablero_unidad_col'), $g('nc_tablero_item'), $g('nc_criterios'), $g('nc_tablero_incorrectas'),
+            $g('nc_tablero_respondieron')], $filas);
+    }
     echo '<p class="small">' . $g('nc_tablero_mi_analisis_programa', $p100($p['c']['mi_analisis']['pct'])) . '</p>';
     $filas = [];
     foreach ($p['c']['coherencia'] as $d => $x) {

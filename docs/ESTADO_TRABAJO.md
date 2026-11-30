@@ -1,5 +1,12 @@
 # Estado del trabajo — actualizado 30-11-2026
 
+> **30-11 (2) → `M1-v1.44.0` (versión `2026113014`, sin cambios de tablas): quiz formativo de cada unidad** (pestaña 3, etapa 4),
+> opción A de la Especificación TI §7.1, que es una decisión para TI y no esperaba al cliente. Quiz interactivo de diez ítems por
+> persona, con realimentación inmediata por alternativa; el primer intento completa la unidad y alimenta el PDP; GIFT opcional;
+> «errores recurrentes por ítem» en el tablero. Antes, la rama se unió a `main` (PR #1, las tres ramas de GitHub en `019eb428c`).
+> **Falta:** desplegarlo en el VPS propio y probarlo con la IA real (no se pudo en esta sesión: hace falta la contraseña del VPS),
+> la revisión visual y, con autorización del cliente, el curso 10.
+
 > **30-11 → nuevo Módulo 1 «Núcleo del Ecosistema de Aprendizaje Adaptativo para Personas Facilitadoras», `M1-v1.36.0` a
 > `M1-v1.43.0` en la rama `modulo1-nucleo`** (sin subir a GitHub; desplegada solo en el VPS propio, curso 25; el VPS del cliente
 > sigue en `M1-v1.35.0`). Plan por fases en `docs/PLAN_MODULO1_NUEVO.md`, guía en `docs/GUIA_INSTALAR_NUCLEO.md`. Construido:

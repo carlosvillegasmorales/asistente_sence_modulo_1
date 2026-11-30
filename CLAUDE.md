@@ -277,8 +277,15 @@ original el plugin vive en su propio repo, `moodle-chatbot-ia`; aquí no.)
   los arma el código; el modelo escribe solo la bienvenida y la síntesis. Verificador `verificar_nucleo_fase1.php`.
   Desde v1.38.0 (Fase 2, ruta base, etapas 1 a 3): `nucleo_unidades` (aprendizaje esperado y criterios fijos de las cuatro
   unidades, **generado** por `tools/libreria/generar_unidades_nucleo.py`); páginas `uXeY` (`nucleo::stage_type()`) con
-  `nucleo_asistente::task_of()`, `unit_text()`, `stage_open()` y `stage_warnings()`. El quiz (etapa 4) no existe todavía: una
-  unidad se completa al responderlo, así que en pantalla solo se trabaja la unidad 1. Verificador `verificar_nucleo_fase2.php`.
+  `nucleo_asistente::task_of()`, `unit_text()`, `stage_open()` y `stage_warnings()`. Verificador `verificar_nucleo_fase2.php`.
+  Desde v1.44.0, **el quiz de cada unidad (etapa 4)**: opción A de la Especificación TI §7.1 (la sección 7 es «Decisiones para
+  TI», no espera al cliente). `classes/nucleo_quiz.php`: el asistente entrega diez ítems en JSON y el código los ordena en sus
+  posiciones (`layout()`: cada posición conserva criterio y tipo, desde `nucleo_unidades` 'quiz'), reparte la clave
+  (`balance_key()`, solo si la realimentación no nombra letras), revisa el formato (`issues()`) y pide una versión corregida una
+  vez (`corrections_text()`, `better()`). La página es interactiva (`nucleo_form::quiz_form()`/`quiz_result()`); cada intento va a
+  `local_chatbot_nucleo_intento` y **el primero completa la unidad** y alimenta el PDP (`grade()`: brecha con la mitad o más
+  incorrectos). GIFT opcional armado por el código (`gift()`, `nucleo.php?action=gift`). El tablero calcula «errores recurrentes
+  por ítem» **por posición** (la letra no se puede comparar entre quizzes distintos). Verificador `verificar_nucleo_quiz.php`.
   Desde v1.43.0 (Fase 6b): **el tablero sigue la «Propuesta de dashboard del Módulo 1» del cliente** (documento 9 en
   `docs/Dashboar y otros/`): `tablero_nucleo` (+ `tablero_nucleo.php?courseid=ID&vista=mio|programa|agente`) con el patrón
   `facts()` → `program()` (grupos A–F, `filter()` y `visible()`: con un filtro de menos de cinco personas no se muestra nada),
