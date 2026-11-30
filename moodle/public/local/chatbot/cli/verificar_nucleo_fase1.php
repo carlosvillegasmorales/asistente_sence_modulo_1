@@ -227,6 +227,12 @@ local_chatbot_verificar(strpos($pd, $b['p2']) !== false && strpos($pd, $b['p1'])
     && strpos($pd, $b['ajustes']) !== false && strpos($pd, 'Más breve, por favor') !== false && strpos($pd, 'Síntesis anterior') !== false
     && strpos($pd, 'no la repita') !== false && strpos($pd, 'CALENDARIO') === false,
     'el pedido de los resultados lleva la pestaña 2, el resultado calculado y, en un ajuste, la solicitud y la versión vigente');
+// Hallazgos de la prueba con la IA real del 30-11-2026: el modelo copio el ejemplo «[REVISAR: motivo breve]» al explicar las
+// marcas (la plataforma lo contaba como un dato por confirmar) y escribio «Como facilitador» suponiendo el genero.
+local_chatbot_verificar(strpos($pb, 'escriba «la marca REVISAR», sin corchetes') !== false && strpos($pb, 'lenguaje inclusivo') !== false
+    && strpos($pb, 'no suponga el género') !== false && strpos($pb, 'La pestaña 2 ya quedó habilitada') !== false
+    && strpos($pd, 'La pestaña 2 ya quedó habilitada') === false,
+    'las reglas de la plataforma piden lenguaje inclusivo, reservan los corchetes de [REVISAR] y aclaran que la pestaña 2 ya está abierta');
 local_chatbot_verificar(array_keys(A::TIPOS) === ['bienvenida', 'diagnostico'] && A::TIPOS['bienvenida'][0] === 'n1' && A::TIPOS['diagnostico'][0] === 'n2'
     && strpos(A::PROMPT_VERSION, 'M1N-') === 0, 'cada página pide la librería de su tarea (n1, n2)');
 

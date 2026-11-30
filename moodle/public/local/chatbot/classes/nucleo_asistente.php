@@ -37,14 +37,20 @@ class nucleo_asistente {
         . '- El encabezado de la pestaña, la nota de contexto y el cierre (confirmación para avanzar y formulario de ajustes) '
         . 'los agrega la plataforma: no los escriba.' . "\n"
         . '- Escriba en español de Chile, con trato de «usted», en lenguaje claro, cercano y respetuoso.' . "\n"
-        . '- Cuando un dato requiera la confirmación de la persona, márquelo justo después del dato con [REVISAR: motivo breve].'
-        . "\n" . '- Los datos calculados por la plataforma (niveles, prioridades, calendario) son exactos: úselos tal cual, sin '
+        . '- Use lenguaje inclusivo («la persona facilitadora», «las personas participantes») y no suponga el género de la '
+        . 'persona.' . "\n"
+        . '- Cuando un dato requiera la confirmación de la persona, márquelo justo después del dato con [REVISAR: motivo breve]. '
+        . 'Los corchetes se reservan para esos datos reales: si explica cómo funcionan las marcas, escriba «la marca REVISAR», sin '
+        . 'corchetes ni ejemplos.' . "\n"
+        . '- Los datos calculados por la plataforma (niveles, prioridades, calendario) son exactos: úselos tal cual, sin '
         . 'recalcularlos ni contradecirlos.';
 
     /** @var array Reglas de la plataforma propias de cada pagina. */
     const PLATAFORMA_TIPO = [
         'bienvenida' => '- La plataforma calcula el calendario estimado y lo muestra en una tabla debajo de su texto: refiérase '
             . 'a él (por ejemplo, el total de semanas) sin copiar la tabla.' . "\n"
+            . '- La pestaña 2 ya quedó habilitada con la ficha completa: invite a responder el diagnóstico, sin decir que se '
+            . 'habilita al confirmar esta página.' . "\n"
             . '- Extensión: no más de 300 palabras.',
         'diagnostico' => '- La plataforma muestra la matriz de brechas (niveles declarado, demostrado y final, alertas y '
             . 'prioridades) y la lista de fortalezas en una tabla: no la repita.' . "\n"

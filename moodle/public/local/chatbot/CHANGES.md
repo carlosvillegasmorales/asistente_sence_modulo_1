@@ -1,5 +1,15 @@
 # Changelog
 
+## M1-v1.37.1 (2026-11-30)
+
+**Núcleo: ajustes del pedido al asistente tras la primera prueba con la IA real** (Gemini, VPS propio, curso 25). Versión
+`2026113003`, sin cambios en la base.
+
+- El modelo copió el ejemplo «[REVISAR: motivo breve]» al explicar las marcas y la plataforma lo contó como un dato por
+  confirmar: las reglas reservan los corchetes para datos reales y piden escribir «la marca REVISAR» al explicarlas.
+- Escribió «Como facilitador», suponiendo el género: las reglas piden lenguaje inclusivo (documento 2.9, sección 1.4).
+- Dijo que la pestaña 2 se habilita al confirmar la bienvenida: la regla de la bienvenida aclara que ya está abierta.
+
 ## M1-v1.37.0 (2026-11-30)
 
 **Módulo 1 «Núcleo del Ecosistema», Fase 1: pestañas 1 (bienvenida y perfilamiento) y 2 (diagnóstico autoaplicado).** Con el
