@@ -331,6 +331,30 @@ class nucleo_asistente {
     }
 
     /**
+     * Separa con una linea en blanco una lista que el modelo escribio pegada al parrafo anterior: sin ella, el Markdown la
+     * deja dentro del parrafo («… manos. * EVIDENCIA: …»). No toca tablas, titulos, citas ni lineas de continuacion.
+     * Funcion pura.
+     *
+     * @param string $md
+     * @return string
+     */
+    public static function list_spacing(string $md): string {
+        $item = static function(string $l): bool {
+            return (bool) preg_match('/^\s{0,3}(?:[-*+]|\d{1,2}[.)])\s+\S/u', $l);
+        };
+        $salida = [];
+        foreach (explode("\n", str_replace("\r\n", "\n", $md)) as $l) {
+            $prev = $salida ? end($salida) : '';
+            if ($salida && $item($l) && trim($prev) !== '' && !$item($prev) && !preg_match('/^\s*(#|\||>)/u', $prev)
+                    && !preg_match('/^\s{2,}\S/u', $prev)) {
+                $salida[] = '';
+            }
+            $salida[] = $l;
+        }
+        return implode("\n", $salida);
+    }
+
+    /**
      * Calendario en texto para el pedido de la bienvenida. Funcion pura.
      *
      * @param array $cal De nucleo_perfil::calendar().
@@ -565,7 +589,7 @@ class nucleo_asistente {
             if ($propuesta === null) {
                 return [self::ERROR, ['error' => 'ilegible']];
             }
-            $html = diseno::product_html(diseno::clean_markdown($propuesta['texto']));
+            $html = diseno::product_html(self::list_spacing(diseno::clean_markdown($propuesta['texto'])));
             $est['propuesta'] = $propuesta;
             return [self::LISTO, ['contenido' => $html, 'estructurado' => json_encode($est, JSON_UNESCAPED_UNICODE),
                 'estado' => nucleo::BORRADOR, 'error' => null, 'revisar' => centro_recursos::count_review_marks($html),
@@ -587,8 +611,8 @@ class nucleo_asistente {
                 'perfilversion' => (int) $perfil->version, 'base' => $base], JSON_UNESCAPED_UNICODE), 'modelo' => (string) $modelo,
                 'promptversion' => self::PROMPT_VERSION . '/' . nucleo_prompt::HUELLA, 'timeaccepted' => 0]];
         }
-        $markdown = diseno::clean_markdown(gemini_client::extract_text($resultado));
-        if ($markdown === '') {
+        $markdown = self::list_spacing(diseno::clean_markdown(gemini_client::extract_text($resultado)));
+        if (trim($markdown) === '') {
             return [self::ERROR, ['error' => 'ilegible']];
         }
         if ($fila->tipo === 'desafiofb') {
@@ -653,7 +677,9 @@ class nucleo_asistente {
             foreach ($pdp->metas as $m) {
                 $d = (string) $m->dimension;
                 if (in_array($d, $pedidas, true)) {
-                    $plan['metas'][$d] = ['prioridad' => $m->prioridad, 'apoyo' => $m->apoyo];
+                    // El origen de la meta, si no viene de la sintesis (por ejemplo, de la articulacion con los Modulos 2 y 3).
+                    $plan['metas'][$d] = ['prioridad' => $m->prioridad, 'apoyo' => $m->apoyo,
+                        'origen' => (string) (((array) json_decode((string) $m->fuentes, true))['origen'] ?? '')];
                 } else if ($m->estado === nucleo_pdp::ESPERA) {
                     $plan['espera'][$d] = ['prioridad' => $m->prioridad];
                 }

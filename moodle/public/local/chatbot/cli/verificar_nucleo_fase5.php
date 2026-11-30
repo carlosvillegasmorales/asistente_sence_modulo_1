@@ -184,6 +184,18 @@ local_chatbot_verificar(strpos(A::PLATAFORMA_TIPO['articulacion'], 'sin agregar 
     && strpos(A::PLATAFORMA_TIPO['articulacion'], 'Próximo paso en la suite') !== false,
     'los cambios son de la plataforma, sin sanción y con el próximo paso en la suite');
 
+// --- Listas pegadas al parrafo (se vieron en la prueba con la IA real) y origen de las metas ---
+local_chatbot_verificar(A::list_spacing("Resultado:\n- D1: nivel 3\n- D3: nivel 2") === "Resultado:\n\n- D1: nivel 3\n- D3: nivel 2"
+    && A::list_spacing("Se proponen:\n1. Completar\n2. Esperar") === "Se proponen:\n\n1. Completar\n2. Esperar"
+    && A::list_spacing("Texto. \n* EVIDENCIA: 45 %") === "Texto. \n\n* EVIDENCIA: 45 %",
+    'una lista pegada al párrafo anterior recibe su línea en blanco');
+$igual = ["| a | b |\n- x", "**Situación:** texto\n**Preguntas:** otra", "- a\n  sigue\n- b", "## Título\n- a", "Párrafo\n\n- a"];
+local_chatbot_verificar(array_map([A::class, 'list_spacing'], $igual) === $igual, 'tablas, negritas, continuaciones y listas ya separadas no cambian');
+$plan = ['metas' => ['D3' => ['prioridad' => 'media', 'apoyo' => 'microcapsula', 'origen' => 'articulación: Módulo 2 · Etapa 8']],
+    'espera' => [], 'fortalezas' => [], 'semanas' => 6];
+local_chatbot_verificar(strpos(P::to_text([], $plan), '- D3 · prioridad media · apoyo: microcapsula · evidencia de origen: articulación: Módulo 2 · Etapa 8')
+    !== false, 'al redactar una meta que entró por la articulación, el asistente recibe su origen');
+
 // --- Cadenas ---
 $string = [];
 require(__DIR__ . '/../lang/es/local_chatbot.php');

@@ -397,7 +397,8 @@ class nucleo_pdp {
         }
         $lineas[] = 'METAS QUE DEBE FORMULAR, en este orden (calculadas por la plataforma):';
         foreach ($plan['metas'] as $d => $m) {
-            $lineas[] = '- ' . $d . ' · prioridad ' . $m['prioridad'] . ' · apoyo: ' . $m['apoyo'];
+            $lineas[] = '- ' . $d . ' · prioridad ' . $m['prioridad'] . ' · apoyo: ' . ($m['apoyo'] ?: 'sin apoyo')
+                . (trim((string) ($m['origen'] ?? '')) !== '' ? ' · evidencia de origen: ' . $m['origen'] : '');
         }
         $lineas[] = 'BRECHAS EN ESPERA: ' . ($plan['espera'] ? implode(', ', array_keys($plan['espera'])) : 'ninguna');
         $lineas[] = 'FORTALEZAS: ' . ($plan['fortalezas'] ? implode(', ', $plan['fortalezas']) : 'ninguna');

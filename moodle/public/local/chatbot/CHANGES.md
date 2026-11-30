@@ -1,5 +1,14 @@
 # Changelog
 
+## M1-v1.41.1 (2026-11-30)
+
+**Núcleo: ajustes tras la prueba de la articulación con la IA real.** Versión `2026113009`, sin cambios en la base.
+
+- Las listas que el asistente escribe pegadas al párrafo anterior se veían dentro del párrafo («… manos. * EVIDENCIA: …»,
+  «… criterios: - D1 …»): `nucleo_asistente::list_spacing()` les agrega la línea en blanco en todas las páginas del Núcleo.
+- Las metas que entran por la articulación guardan su origen (fuente y diseño o evaluación) y el asistente lo recibe cuando las
+  redacta en el PDP.
+
 ## M1-v1.41.0 (2026-11-30)
 
 **Módulo 1 «Núcleo del Ecosistema», Fase 5: pestaña 6, articulación con los Módulos 2 y 3** (documento 5, sección 6;

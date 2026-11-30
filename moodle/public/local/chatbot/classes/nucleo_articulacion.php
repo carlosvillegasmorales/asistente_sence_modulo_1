@@ -494,6 +494,8 @@ class nucleo_articulacion {
             return false;
         }
         $propuesta = (array) ($est['propuesta'] ?? []);
+        $titulo = trim((string) ($est['resultado']['titulo'] ?? ''));
+        $origen = 'articulación: ' . (self::FUENTES[$res->fuente] ?? $res->fuente) . ($titulo !== '' ? ' · ' . $titulo : '');
         $editada = false;
         $cambios = [];
         foreach ((array) ($est['efectos'] ?? []) as $e) {
@@ -515,7 +517,7 @@ class nucleo_articulacion {
                 }
                 $tipo = ['completar' => self::COMPLETAR, 'nueva' => self::NUEVA_META, 'reemplazar' => 'reemplazar'][$dec] ?? '';
             }
-            $hecho = self::apply_effect($pdp, $tipo, $d, (int) $e['metaid'], (string) ($e['a'] ?? ''), $texto, (int) $res->id);
+            $hecho = self::apply_effect($pdp, $tipo, $d, (int) $e['metaid'], (string) ($e['a'] ?? ''), $texto, $origen);
             if ($hecho !== '') {
                 $cambios[] = $hecho;
                 $pdp = nucleo_pdp::get($userid, (int) $p->courseid);
@@ -540,11 +542,11 @@ class nucleo_articulacion {
      * @param int $metaid
      * @param string $prioridad Prioridad nueva (efecto «prioridad») o de la meta nueva.
      * @param array $texto meta, evidencia, plazo.
-     * @param int $resultadoid
+     * @param string $origen Evidencia de origen de una meta nueva (fuente y titulo del resultado).
      * @return string Lo que cambio, en una frase ('' si nada).
      */
     private static function apply_effect(\stdClass $pdp, string $tipo, string $d, int $metaid, string $prioridad, array $texto,
-            int $resultadoid): string {
+            string $origen): string {
         global $DB;
         $ahora = time();
         $activas = nucleo_pdp::active_goals($pdp);
@@ -558,8 +560,7 @@ class nucleo_articulacion {
                 $existente = $m;
             }
         }
-        $fuentes = json_encode(['fuentes' => ['articulacion'], 'origen' => 'articulación con los Módulos 2 y 3 (resultado '
-            . $resultadoid . ')'], JSON_UNESCAPED_UNICODE);
+        $fuentes = json_encode(['fuentes' => ['articulacion'], 'origen' => \core_text::substr($origen, 0, 300)], JSON_UNESCAPED_UNICODE);
         if ($tipo === self::NUEVA_META || $tipo === self::ESPERA) {
             if ($existente && $existente->estado !== nucleo_pdp::ESPERA) {
                 return '';
