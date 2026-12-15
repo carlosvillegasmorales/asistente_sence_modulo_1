@@ -283,6 +283,319 @@ class m0 {
     }
 
     /**
+     * Si la persona puede responder una ficha (0.1 §4 a §6; 0.8 §3). Perfil: siempre. Ex ante: con el perfil enviado. Durante y
+     * ex post: solo el grupo de control; la durante, con la linea base enviada; la ex post, con la durante enviada. Con cursos en
+     * ejecucion, ademas, el campo de perfil «Ficha durante/ex post habilitada» (lo marca el calendario). El consentimiento se
+     * revisa aparte. Funcion pura.
+     *
+     * @param string $ficha m0_fichas::PERFIL, EXANTE, DURANTE o EXPOST.
+     * @param string $grupo
+     * @param string $modalidad
+     * @param array $estados ficha => estado de su envio ('' si no hay).
+     * @param array $habilitadas ['durante' => bool, 'expost' => bool]: campos de perfil del calendario.
+     * @return bool
+     */
+    public static function form_open(string $ficha, string $grupo, string $modalidad, array $estados,
+            array $habilitadas = []): bool {
+        $enviada = static function(string $f) use ($estados): bool {
+            return !in_array((string) ($estados[$f] ?? ''), ['', self::BORRADOR], true);
+        };
+        switch ($ficha) {
+            case m0_fichas::PERFIL:
+                return true;
+            case m0_fichas::EXANTE:
+                return $enviada(m0_fichas::PERFIL);
+            case m0_fichas::DURANTE:
+                return $grupo === self::CONTROL && $enviada(m0_fichas::EXANTE)
+                    && ($modalidad === 'caso_simulado' || !empty($habilitadas['durante']));
+            case m0_fichas::EXPOST:
+                return $grupo === self::CONTROL && $enviada(m0_fichas::DURANTE)
+                    && ($modalidad === 'caso_simulado' || !empty($habilitadas['expost']));
+        }
+        return false;
+    }
+
+    /**
+     * Lo que falta para que el asistente inicie el trabajo del Modulo 2 en el piloto (0.8 §9; 0.6 §4): la aceptacion vigente de
+     * los textos del grupo, el perfil aceptado y «Linea base enviada». El perfil se exige aceptado, no solo enviado: en la prueba
+     * del 15-12-2026 una persona con el perfil devuelto envio la linea base y habria pasado al Modulo 2. Funcion pura.
+     *
+     * @param bool $consentido
+     * @param string $perfil Estado del envio del perfil ('' si no hay).
+     * @param bool $lineabase
+     * @return string[] Claves de lo que falta: consentimiento, perfil, lineabase.
+     */
+    public static function m2_missing(bool $consentido, string $perfil, bool $lineabase): array {
+        $faltan = [];
+        if (!$consentido) {
+            $faltan[] = 'consentimiento';
+        }
+        if ($perfil !== self::ACEPTADA) {
+            $faltan[] = 'perfil';
+        }
+        if (!$lineabase) {
+            $faltan[] = 'lineabase';
+        }
+        return $faltan;
+    }
+
+    /**
+     * Participacion de la persona en un piloto activo como grupo de prueba: el unico grupo que pasa por los Modulos 2, 3 y 1.
+     *
+     * @param int $userid
+     * @return \stdClass|null Participante con ->m0curso (curso del Modulo 0) o null.
+     */
+    public static function test_group_participation(int $userid): ?\stdClass {
+        global $DB;
+        if (!ux::on('modulo0')) {
+            return null;
+        }
+        $filas = $DB->get_records_sql('SELECT p.*, pl.courseid AS m0curso
+                                         FROM {local_chatbot_m0_part} p
+                                         JOIN {local_chatbot_m0_vinculo} v ON v.partid = p.id
+                                         JOIN {local_chatbot_m0_piloto} pl ON pl.id = p.pilotoid
+                                        WHERE v.userid = :userid AND p.grupo = :grupo AND pl.estado = :estado
+                                              AND (pl.timeclose = 0 OR pl.timeclose > :ahora)
+                                     ORDER BY p.id DESC',
+            ['userid' => $userid, 'grupo' => self::PRUEBA, 'estado' => self::PILOTO_ACTIVO, 'ahora' => time()], 0, 1);
+        return $filas ? reset($filas) : null;
+    }
+
+    /**
+     * Condicion de inicio del Modulo 2 en el piloto: lo que falta (vacio si nada, o si la persona no esta en un piloto activo).
+     *
+     * @param int $userid
+     * @return array ['faltan' => string[], 'curso' => curso del Modulo 0 (0 si no aplica)]
+     */
+    public static function m2_gate(int $userid): array {
+        $part = self::test_group_participation($userid);
+        if (!$part) {
+            return ['faltan' => [], 'curso' => 0];
+        }
+        $perfil = m0_envio::get((int) $part->id, m0_fichas::PERFIL);
+        return ['faltan' => self::m2_missing(m0_consent::all_current($userid, self::PRUEBA), $perfil ? (string) $perfil->estado : '',
+            self::baseline_sent($userid)), 'curso' => (int) $part->m0curso];
+    }
+
+    /**
+     * Que hace el traspaso al Nucleo en un curso (0.8 §9). Llena un perfil vacio o incompleto con el del Modulo 0, pero nunca
+     * pisa uno completo (lo que la persona ya cambio en el Nucleo se respeta); sella la aceptacion si la declaracion de la
+     * plataforma esta aceptada y el Nucleo aun no la tiene. Funcion pura.
+     *
+     * @param array $nucleo Datos del perfil en el Nucleo ([] si no hay fila).
+     * @param bool $nucleocompleto Si ese perfil esta completo.
+     * @param bool $nucleoacepto Si el Nucleo ya tiene la aceptacion vigente.
+     * @param array $m0 Perfil aceptado del Modulo 0 ([] si aun no).
+     * @param bool $m0acepto Si la declaracion de la plataforma esta aceptada en el Modulo 0.
+     * @return array|null [datos, acepta] para nucleo_perfil::save(), o null si no hay nada que hacer.
+     */
+    public static function nucleo_transfer(array $nucleo, bool $nucleocompleto, bool $nucleoacepto, array $m0,
+            bool $m0acepto): ?array {
+        $datos = (!$nucleocompleto && $m0) ? $m0 : $nucleo;
+        $acepta = $m0acepto && !$nucleoacepto;
+        if ($datos === $nucleo && !$acepta) {
+            return null;
+        }
+        return [$datos, $acepta];
+    }
+
+    /**
+     * Traspaso al Nucleo (0.8 §9; 0.6 §8.2): la ficha de perfil y la aceptacion de la declaracion de la plataforma del grupo de
+     * prueba pasan a los cursos del Nucleo («nucleocursos»), para que el Modulo 1 no vuelva a pedirlas. Se llama al aceptar la
+     * declaracion y al aceptarse o actualizarse el perfil.
+     *
+     * @param int $userid
+     * @return int Cursos del Nucleo actualizados.
+     */
+    public static function transfer_to_nucleo(int $userid): int {
+        $part = self::test_group_participation($userid);
+        if (!$part || !class_exists('\\local_chatbot\\nucleo_perfil')) {
+            return 0;
+        }
+        $perfil = m0_envio::get((int) $part->id, m0_fichas::PERFIL);
+        $m0 = $perfil && $perfil->estado === self::ACEPTADA ? nucleo_perfil::clean(m0_envio::current_profile($perfil)) : [];
+        $m0acepto = m0_consent::current($userid, m0_textos::PLATAFORMA);
+        $n = 0;
+        foreach (preg_split('/[\s,;]+/', trim((string) get_config('local_chatbot', 'nucleocursos'))) as $id) {
+            if (!ctype_digit($id) || (int) $id <= 1) {
+                continue;
+            }
+            $fila = nucleo_perfil::get($userid, (int) $id);
+            $actual = $fila ? (array) $fila->data : [];
+            $plan = self::nucleo_transfer($fila ? $actual : [], $fila && nucleo::profile_complete($actual),
+                $fila && nucleo::conditions_current((int) $fila->timeconditions, (string) $fila->condiciones,
+                    profile::disclosure_version()), $m0, $m0acepto);
+            if ($plan !== null) {
+                nucleo_perfil::save($userid, (int) $id, $plan[0], $plan[1]);
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    /**
+     * Etapa completada de un participante y modulo en que corresponde matricularlo (seguimiento, 0.1 §8 y 0.9 §3). Grupo de
+     * prueba: linea base con perfil aceptado -> Modulo 2; diseno validado -> Modulo 3; Fase 4 cerrada -> Modulo 1. Grupo de control: solo fichas,
+     * sin matricula. Funcion pura.
+     *
+     * @param string $grupo
+     * @param bool $consentido
+     * @param array $estados ficha => estado ('' si no hay).
+     * @param bool $lineabase
+     * @param bool $diseno Diseno validado en el Modulo 2.
+     * @param bool $fase4 Fase 4 cerrada en el Modulo 3.
+     * @return array ['etapa' => clave, 'modulo' => 'm2'|'m3'|'m1'|'']
+     */
+    public static function stage(string $grupo, bool $consentido, array $estados, bool $lineabase, bool $diseno,
+            bool $fase4): array {
+        $e = static function(string $f) use ($estados): string {
+            return (string) ($estados[$f] ?? '');
+        };
+        $enviada = static function(string $f) use ($e): bool {
+            return in_array($e($f), [self::ENVIADA, self::ACEPTADA], true);
+        };
+        $devuelta = in_array(self::DEVUELTA, array_map('strval', $estados), true);
+        if ($grupo === self::PRUEBA) {
+            if ($fase4) {
+                return ['etapa' => 'fase4', 'modulo' => 'm1'];
+            }
+            if ($diseno) {
+                return ['etapa' => 'diseno', 'modulo' => 'm3'];
+            }
+            if ($lineabase && $consentido && $e(m0_fichas::PERFIL) === self::ACEPTADA) {
+                return ['etapa' => 'lineabase', 'modulo' => 'm2'];
+            }
+        } else {
+            // Una ficha devuelta es lo pendiente, aunque la ex post ya este aceptada.
+            if (!$devuelta && $e(m0_fichas::EXPOST) === self::ACEPTADA) {
+                return ['etapa' => 'expost', 'modulo' => ''];
+            }
+            if (!$devuelta && $enviada(m0_fichas::EXPOST)) {
+                return ['etapa' => 'expost_enviada', 'modulo' => ''];
+            }
+            if (!$devuelta && $enviada(m0_fichas::DURANTE)) {
+                return ['etapa' => 'durante', 'modulo' => ''];
+            }
+            if (!$devuelta && $enviada(m0_fichas::EXANTE)) {
+                return ['etapa' => 'lineabase', 'modulo' => ''];
+            }
+        }
+        if ($devuelta) {
+            return ['etapa' => 'devuelta', 'modulo' => ''];
+        }
+        if ($enviada(m0_fichas::EXANTE)) {
+            return ['etapa' => 'exante_enviada', 'modulo' => ''];
+        }
+        if (!in_array($e(m0_fichas::PERFIL), ['', self::BORRADOR], true)) {
+            return ['etapa' => 'perfil', 'modulo' => ''];
+        }
+        return ['etapa' => $consentido ? 'ingreso' : 'pendiente', 'modulo' => ''];
+    }
+
+    /**
+     * Hitos de la persona en los Modulos 2 y 3, en cualquier curso: diseno validado (consolidado y evaluado con 25 puntos o
+     * mas, la condicion del Centro de recursos) y Fase 4 cerrada (consolidacion vigente del Modulo 3, la que lee el Nucleo).
+     *
+     * @param int $userid
+     * @return array ['diseno' => bool, 'fase4' => bool]
+     */
+    public static function milestones(int $userid): array {
+        global $DB;
+        $diseno = false;
+        foreach ($DB->get_records('local_chatbot_exante', ['userid' => $userid], 'id', 'id') as $f) {
+            $ev = diseno::current_evaluation(diseno::get_by_ficha((int) $f->id));
+            if ($ev && (int) ($ev['total'] ?? 0) >= diseno::APROBADO_DESDE) {
+                $diseno = true;
+                break;
+            }
+        }
+        $fase4 = false;
+        if ($diseno) {
+            foreach (nucleo_articulacion::collect($userid) as $r) {
+                $fase4 = $fase4 || $r['fuente'] === nucleo_articulacion::M3_FASE4;
+            }
+        }
+        return ['diseno' => $diseno, 'fase4' => $fase4];
+    }
+
+    /** @var string[] Campos del perfil de opcion unica que se comparan entre grupos (balance, 0.1 §8). */
+    const CAMPOS_BALANCE = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p8', 'p9', 'p10'];
+
+    /** @var int Diferencia maxima, en puntos porcentuales, para que un campo cuente como balanceado (0.1 §8). */
+    const BALANCE_PP = 10;
+
+    /**
+     * Composicion y balance del perfil entre grupos (0.1 §8; 0.9 §3): por campo, la mayor diferencia entre los porcentajes de
+     * cada categoria. Con un solo grupo con datos no hay comparacion. Funcion pura.
+     *
+     * @param array $perfiles Lista de ['grupo' => prueba|control, 'datos' => perfil].
+     * @return array campo => ['diferencia' => pp (float), 'balanceado' => bool, 'categoria' => la de mayor diferencia]
+     */
+    public static function balance(array $perfiles): array {
+        $n = [self::PRUEBA => 0, self::CONTROL => 0];
+        $cuenta = [];
+        foreach ($perfiles as $p) {
+            $g = (string) $p['grupo'];
+            if (!isset($n[$g])) {
+                continue;
+            }
+            $n[$g]++;
+            foreach (self::CAMPOS_BALANCE as $campo) {
+                $v = (string) ($p['datos'][$campo] ?? '');
+                if ($v !== '') {
+                    $cuenta[$campo][$v][$g] = ($cuenta[$campo][$v][$g] ?? 0) + 1;
+                }
+            }
+        }
+        if (!$n[self::PRUEBA] || !$n[self::CONTROL]) {
+            return [];
+        }
+        $salida = [];
+        foreach (self::CAMPOS_BALANCE as $campo) {
+            $max = 0.0;
+            $cat = '';
+            foreach ($cuenta[$campo] ?? [] as $v => $porgrupo) {
+                $dif = abs(100 * ($porgrupo[self::PRUEBA] ?? 0) / $n[self::PRUEBA] - 100 * ($porgrupo[self::CONTROL] ?? 0) / $n[self::CONTROL]);
+                if ($dif > $max) {
+                    $max = $dif;
+                    $cat = (string) $v;
+                }
+            }
+            $salida[$campo] = ['diferencia' => round($max, 1), 'balanceado' => $max <= self::BALANCE_PP, 'categoria' => $cat];
+        }
+        return $salida;
+    }
+
+    /**
+     * Alertas del seguimiento (0.1 §8; 0.9 §3): consentimientos pendientes, grupo bajo el tamano de referencia y desbalance del
+     * perfil. No hay alertas de plazo. Funcion pura.
+     *
+     * @param array $n grupo => personas.
+     * @param int $tamano Tamano de referencia del piloto.
+     * @param int $pendientes Personas de los grupos sin todas las aceptaciones vigentes.
+     * @param array $balance De balance().
+     * @return array Lista de [clave, dato].
+     */
+    public static function alerts(array $n, int $tamano, int $pendientes, array $balance): array {
+        $alertas = [];
+        if ($pendientes > 0) {
+            $alertas[] = ['consentimientos', $pendientes];
+        }
+        foreach ($n as $grupo => $cuantos) {
+            if ($cuantos > 0 && $cuantos < $tamano) {
+                $alertas[] = ['tamano_' . $grupo, $cuantos];
+            }
+        }
+        $desbalance = array_keys(array_filter($balance, static function($b) {
+            return !$b['balanceado'];
+        }));
+        if ($desbalance) {
+            $alertas[] = ['desbalance', implode(', ', array_map('strtoupper', $desbalance))];
+        }
+        return $alertas;
+    }
+
+    /**
      * Que participantes del piloto se borran al limpiar las cuentas de prueba (0.6 §2.3: «los registros de las cuentas de
      * prueba se eliminan antes de abrir»). Funcion pura.
      *

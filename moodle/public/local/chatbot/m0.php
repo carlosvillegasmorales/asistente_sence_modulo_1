@@ -91,6 +91,16 @@ $modalidad = $piloto ? (string) $piloto->modalidad : 'caso_simulado';
 $consentido = $part && m0_consent::all_current($USER->id, (string) $grupo);
 $perfil = $part ? m0_envio::get((int) $part->id, m0_fichas::PERFIL) : null;
 $exante = $part ? m0_envio::get((int) $part->id, m0_fichas::EXANTE) : null;
+$durante = $part ? m0_envio::get((int) $part->id, m0_fichas::DURANTE) : null;
+$expost = $part ? m0_envio::get((int) $part->id, m0_fichas::EXPOST) : null;
+$envios = [m0_fichas::PERFIL => $perfil, m0_fichas::EXANTE => $exante, m0_fichas::DURANTE => $durante,
+    m0_fichas::EXPOST => $expost];
+$estados = array_map(static function($e) {
+    return $e ? (string) $e->estado : '';
+}, $envios);
+// Calendario del curso (solo con cursos en ejecucion): campos de perfil que marca la integracion (0.8 §4).
+$habilitadas = ['durante' => m0::profile_field((int) $USER->id, 'durante') === '1',
+    'expost' => m0::profile_field((int) $USER->id, 'expost') === '1'];
 $perfilenviado = $perfil && $perfil->estado !== m0::BORRADOR;
 $hoy = date('Y-m-d');
 
@@ -116,6 +126,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
         }
         m0_consent::accept($USER->id, $courseid, $texto);
         m0::participant($piloto, $USER->id, $grupo, true);
+        if ($texto === m0_textos::PLATAFORMA) {
+            // Traspaso al Nucleo de la aceptacion de la declaracion de la plataforma (0.8 §9).
+            m0::transfer_to_nucleo((int) $USER->id);
+        }
         redirect($url(1), get_string('m0_aceptado', 'local_chatbot'), null, \core\output\notification::NOTIFY_SUCCESS);
     }
     if (!$part || !$consentido) {
@@ -143,50 +157,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
         m0_envio::submit($envio);
         redirect($url(1));
     }
-    // Ficha ex ante: una seccion por pagina; el envio se confirma en la ultima.
-    if (($action === 'fichaguardar' || $action === 'fichaenviar') && $perfilenviado) {
-        $def = m0_fichas::exante();
+    // Fichas del estudio (ex ante en la pestana 2; durante y ex post en la 3, grupo de control): una seccion por pagina; el
+    // envio se confirma en la ultima.
+    if ($action === 'fichaguardar' || $action === 'fichaenviar') {
+        $ficha = optional_param('ficha', m0_fichas::EXANTE, PARAM_ALPHAEXT);
+        if (!in_array($ficha, [m0_fichas::EXANTE, m0_fichas::DURANTE, m0_fichas::EXPOST], true)
+                || !m0::form_open($ficha, $grupo, $modalidad, $estados, $habilitadas)) {
+            redirect($url(1));
+        }
+        $pf = $ficha === m0_fichas::EXANTE ? 2 : 3;
+        $ir = static function(array $mas = []) use ($url, $pf, $ficha): moodle_url {
+            return $url($pf, ['ficha' => $ficha] + $mas);
+        };
+        $def = m0_fichas::get($ficha, $grupo, $modalidad);
+        $actual = $envios[$ficha];
         $sec = optional_param('sec', 1, PARAM_INT);
         $sec = isset($def[$sec]) ? $sec : 1;
-        $previos = $exante ? $exante->data : [];
+        $previos = $actual ? $actual->data : [];
         $datos = m0_ficha::clean($def, array_merge($previos, m0_form::read_post($def, [$sec])));
-        $precarga = (array) (($exante ? $exante->origenes : [])['_valores'] ?? []);
-        if ($sec === 1 && ($datos['a_mismo'] ?? '') === 'si') {
-            // Mismo curso del perfil: se completan los datos coincidentes, que la persona confirma o corrige (0.4 §4, A).
-            $fuente = m0_envio::current_profile($perfil);
-            foreach (m0_fichas::exante_preload($fuente) as $id => $v) {
-                if (!m0_ficha::answered($datos[$id] ?? '')) {
-                    $datos[$id] = $v;
-                    $precarga[$id] = $v;
+        if ($ficha === m0_fichas::EXANTE) {
+            $precarga = (array) (($actual ? $actual->origenes : [])['_valores'] ?? []);
+            if ($sec === 1 && ($datos['a_mismo'] ?? '') === 'si') {
+                // Mismo curso del perfil: se completan los datos coincidentes, que la persona confirma o corrige (0.4 §4, A).
+                $fuente = m0_envio::current_profile($perfil);
+                foreach (m0_fichas::exante_preload($fuente) as $id => $v) {
+                    if (!m0_ficha::answered($datos[$id] ?? '')) {
+                        $datos[$id] = $v;
+                        $precarga[$id] = $v;
+                    }
                 }
             }
+        } else {
+            // Durante desde la ex ante; ex post desde la durante (0.4 §5 y §6).
+            $fuente = $ficha === m0_fichas::DURANTE ? ($exante ? $exante->data : []) : ($durante ? $durante->data : []);
+            $precarga = m0_fichas::preload($def, $fuente);
         }
-        $envio = m0_envio::save_draft($part, m0_fichas::EXANTE, $modalidad, $datos, ['_valores' => $precarga]);
+        $envio = m0_envio::save_draft($part, $ficha, $modalidad, $datos, ['_valores' => $precarga]);
         if (!$envio) {
-            redirect($url(2));
+            redirect($ir());
         }
         if ($action === 'fichaguardar') {
-            $ir = optional_param('ir', $sec, PARAM_INT);
-            redirect($url(2, ['sec' => isset($def[$ir]) ? $ir : $sec]), get_string('m0_borrador', 'local_chatbot'), null,
+            $irsec = optional_param('ir', $sec, PARAM_INT);
+            redirect($ir(['sec' => isset($def[$irsec]) ? $irsec : $sec]), get_string('m0_borrador', 'local_chatbot'), null,
                 \core\output\notification::NOTIFY_SUCCESS);
         }
         $faltan = m0_ficha::missing($def, $envio->data, $hoy);
         if ($faltan) {
             $campos = m0_ficha::fields($def);
             $primero = preg_replace('/(_otro|\..*)$/', '', $faltan[0]);
-            redirect($url(2, ['sec' => (int) ($campos[$primero]['seccion'] ?? 1), 'faltan' => 1]),
+            redirect($ir(['sec' => (int) ($campos[$primero]['seccion'] ?? 1), 'faltan' => 1]),
                 get_string('m0_incompleta', 'local_chatbot'), null, \core\output\notification::NOTIFY_WARNING);
         }
         if (!optional_param('confirmo', 0, PARAM_BOOL)) {
-            redirect($url(2, ['sec' => count($def)]), get_string('m0_confirme', 'local_chatbot'), null,
+            redirect($ir(['sec' => max(array_keys($def))]), get_string('m0_confirme', 'local_chatbot'), null,
                 \core\output\notification::NOTIFY_WARNING);
         }
         // Origen de cada dato precargado: la persona lo confirmo tal cual o lo cambio (0.4 §8).
         $origenes = m0_ficha::origins($precarga, $envio->data);
         $DB->set_field('local_chatbot_m0_envio', 'origen', json_encode($origenes + ['_valores' => $precarga],
             JSON_UNESCAPED_UNICODE), ['id' => $envio->id]);
-        m0_envio::submit(m0_envio::get((int) $part->id, m0_fichas::EXANTE));
-        redirect($url(2));
+        m0_envio::submit(m0_envio::get((int) $part->id, $ficha));
+        redirect($ir());
     }
     redirect($url($pestana));
 }
@@ -211,6 +242,103 @@ function local_chatbot_m0_espera(\stdClass $envio, moodle_url $volver): string {
         . '" data-estado="' . s($ll->estado) . '" data-url="' . s($accion->out(false)) . '" data-sesskey="' . sesskey()
         . '" data-volver="' . s($volver->out(false)) . '"><span class="spinner-border spinner-border-sm" role="status" '
         . 'aria-hidden="true"></span><span>' . get_string('m0_verificando', 'local_chatbot') . '</span></div>';
+}
+
+/**
+ * Una ficha del estudio, una seccion por pagina: formulario mientras es borrador o devuelta (solo los campos devueltos), y
+ * consulta despues del envio (0.4 §1). Sirve a la ex ante (pestana 2) y a la durante y la ex post (pestana 3).
+ *
+ * @param string $ficha
+ * @param array $def
+ * @param \stdClass|null $envio
+ * @param int $pestana
+ * @param callable $url fn(int $pestana, array $mas): moodle_url.
+ * @param array $valores Datos institucionales de los textos.
+ * @param string $grupo
+ * @param string $hoy
+ * @param array $precarga id => valor propuesto (se muestra en los campos aun vacios, con su marca).
+ * @return string
+ */
+function local_chatbot_m0_ficha(string $ficha, array $def, ?\stdClass $envio, int $pestana, callable $url, array $valores,
+        string $grupo, string $hoy, array $precarga): string {
+    $estado = $envio ? (string) $envio->estado : m0::BORRADOR;
+    $datos = $envio ? $envio->data : [];
+    $html = '';
+    if ($estado === m0::ENVIADA) {
+        $html .= local_chatbot_m0_espera($envio, $url($pestana, ['ficha' => $ficha]));
+    }
+    if (in_array($estado, [m0::ENVIADA, m0::ACEPTADA], true)) {
+        if ($estado === m0::ACEPTADA) {
+            $html .= '<p class="small text-success">' . get_string('m0_aceptada_ficha', 'local_chatbot') . '</p>';
+        }
+        foreach ($def as $s) {
+            $html .= '<h5 class="h6 mt-3">' . s($s['titulo']) . '</h5>' . m0_form::section($s, $datos, static function() {
+                return false;
+            });
+        }
+        return $html;
+    }
+    $devueltos = [];
+    foreach ($estado === m0::DEVUELTA ? (array) $envio->devueltosdata : [] as $dv) {
+        $devueltos[(string) $dv['id']] = $dv;
+    }
+    $campos = m0_ficha::fields($def);
+    $sec = optional_param('sec', 0, PARAM_INT);
+    if (!isset($def[$sec])) {
+        $sec = 1;
+        foreach ($devueltos as $id => $dv) {
+            $sec = (int) ($campos[$id]['seccion'] ?? 1);
+            break;
+        }
+    }
+    if ($devueltos) {
+        $html .= '<div class="alert alert-warning">' . get_string('m0_devuelta', 'local_chatbot') . '</div>';
+    } else if ($sec === 1 && !$envio) {
+        $html .= '<div class="card mb-3"><div class="card-body small">' . m0_textos_010::html(
+            m0_textos_010::instructions($ficha, $grupo), $valores) . '</div></div>';
+    }
+    // Lo precargado llena los campos aun vacios; la persona lo confirma o lo corrige.
+    $vista = $datos;
+    if ($estado === m0::BORRADOR) {
+        foreach ($precarga as $id => $v) {
+            if (!m0_ficha::answered($vista[$id] ?? '')) {
+                $vista[$id] = $v;
+            }
+        }
+    }
+    $html .= m0_form::chips($def, m0_ficha::progress($def, $datos), $sec, static function(int $n) use ($url, $pestana, $ficha): string {
+        return $url($pestana, ['ficha' => $ficha, 'sec' => $n])->out(false);
+    });
+    $editable = static function(string $id) use ($estado, $devueltos): bool {
+        return m0_ficha::editable($id, $estado, array_keys($devueltos));
+    };
+    $faltan = optional_param('faltan', 0, PARAM_BOOL) ? m0_ficha::missing($def, $datos, $hoy) : [];
+    $html .= '<form method="post" action="' . $url($pestana, [])->out(false) . '" id="m0-ficha"><input type="hidden" name="sesskey" '
+        . 'value="' . sesskey() . '"><input type="hidden" name="sec" value="' . $sec . '"><input type="hidden" name="ficha" value="'
+        . s($ficha) . '">';
+    $html .= '<h5 class="mt-2">' . s($def[$sec]['titulo']) . '</h5>' . m0_form::section($def[$sec], $vista, $editable, $devueltos,
+        $faltan, $precarga);
+    $ultima = $sec === max(array_keys($def));
+    if ($ultima) {
+        $html .= '<div class="form-check my-3"><input class="form-check-input" type="checkbox" name="confirmo" value="1" '
+            . 'id="m0-confirmo"><label class="form-check-label fw-medium" for="m0-confirmo">' . s(m0_fichas::CONFIRMACION)
+            . '</label></div>';
+    }
+    $html .= '<div class="d-flex flex-wrap gap-2 mb-4">';
+    if ($sec > 1) {
+        $html .= '<button class="btn btn-outline-secondary" type="submit" name="action" value="fichaguardar" onclick="this.form.ir.value='
+            . ($sec - 1) . '">' . get_string('m0_anterior', 'local_chatbot') . '</button>';
+    }
+    $html .= '<input type="hidden" name="ir" value="' . ($ultima ? $sec : $sec + 1) . '">';
+    $html .= '<button class="btn btn-outline-primary" type="submit" name="action" value="fichaguardar">'
+        . get_string($ultima ? 'm0_guardar_borrador' : 'm0_guardar_seguir', 'local_chatbot') . '</button>';
+    if ($ultima) {
+        $html .= '<button class="btn btn-primary" type="submit" name="action" value="fichaenviar" data-espera="'
+            . s(get_string('m0_enviando', 'local_chatbot')) . '" onclick="return confirm('
+            . s(json_encode(get_string('m0_confirmar_envio', 'local_chatbot'))) . ');">' . get_string('m0_enviar', 'local_chatbot')
+            . '</button>';
+    }
+    return $html . '</div></form>' . m0_form::script();
 }
 
 /**
@@ -253,6 +381,8 @@ if (!$grupo && $equipo) {
     if (!$piloto) {
         echo $OUTPUT->notification(get_string('m0_sin_piloto', 'local_chatbot'), 'warning');
     } else {
+        echo '<p><a class="btn btn-primary" href="' . (new moodle_url('/local/chatbot/m0_seguimiento.php', ['courseid' => $courseid]))
+            ->out(false) . '">' . get_string('m0_seg_titulo', 'local_chatbot') . '</a></p>';
         echo '<p class="small">' . get_string('m0_piloto_resumen', 'local_chatbot', (object) ['codigo' => s($piloto->codigo),
             'modalidad' => get_string('m0_modalidad_' . $piloto->modalidad, 'local_chatbot'),
             'composicion' => get_string('m0_composicion_' . $piloto->composicion, 'local_chatbot')]) . '</p>';
@@ -414,78 +544,44 @@ if (empty($pestanas[$pestana])) {
         }
     }
 } else if ($pestana === 2) {
-    $def = m0_fichas::exante();
-    $estado = $exante ? (string) $exante->estado : m0::BORRADOR;
-    $datos = $exante ? $exante->data : [];
     echo '<h4 class="h5">' . get_string('m0_ficha_ex_ante', 'local_chatbot') . ' ' . local_chatbot_m0_badge($exante) . '</h4>';
-    if ($estado === m0::ENVIADA) {
-        echo local_chatbot_m0_espera($exante, $url(2));
-    }
-    if (in_array($estado, [m0::ENVIADA, m0::ACEPTADA], true)) {
-        if ($estado === m0::ACEPTADA) {
-            echo '<p class="small text-success">' . get_string('m0_aceptada_ficha', 'local_chatbot') . '</p>';
-        }
-        foreach ($def as $s) {
-            echo '<h5 class="h6 mt-3">' . s($s['titulo']) . '</h5>' . m0_form::section($s, $datos, static function() {
-                return false;
-            });
-        }
-    } else {
-        $devueltos = [];
-        foreach ($estado === m0::DEVUELTA ? (array) $exante->devueltosdata : [] as $dv) {
-            $devueltos[(string) $dv['id']] = $dv;
-        }
-        $campos = m0_ficha::fields($def);
-        $sec = optional_param('sec', 0, PARAM_INT);
-        if (!isset($def[$sec])) {
-            $sec = 1;
-            foreach ($devueltos as $id => $dv) {
-                $sec = (int) ($campos[$id]['seccion'] ?? 1);
-                break;
-            }
-        }
-        if ($devueltos) {
-            echo '<div class="alert alert-warning">' . get_string('m0_devuelta', 'local_chatbot') . '</div>';
-        } else if ($sec === 1 && !$exante) {
-            echo '<div class="card mb-3"><div class="card-body small">' . m0_textos_010::html(
-                m0_textos_010::instructions(m0_fichas::EXANTE, $grupo), $valores) . '</div></div>';
-        }
-        echo m0_form::chips($def, m0_ficha::progress($def, $datos), $sec, static function(int $n) use ($url): string {
-            return $url(2, ['sec' => $n])->out(false);
-        });
-        $editable = static function(string $id) use ($estado, $devueltos): bool {
-            return m0_ficha::editable($id, $estado, array_keys($devueltos));
-        };
-        $faltan = optional_param('faltan', 0, PARAM_BOOL) ? m0_ficha::missing($def, $datos, $hoy) : [];
-        echo '<form method="post" action="' . $url(2)->out(false) . '" id="m0-ficha"><input type="hidden" name="sesskey" value="'
-            . sesskey() . '"><input type="hidden" name="sec" value="' . $sec . '">';
-        echo '<h5 class="mt-2">' . s($def[$sec]['titulo']) . '</h5>' . m0_form::section($def[$sec], $datos, $editable, $devueltos,
-            $faltan, (array) ($exante ? ($exante->origenes['_valores'] ?? []) : []));
-        $ultima = $sec === max(array_keys($def));
-        if ($ultima) {
-            echo '<div class="form-check my-3"><input class="form-check-input" type="checkbox" name="confirmo" value="1" '
-                . 'id="m0-confirmo"><label class="form-check-label fw-medium" for="m0-confirmo">' . s(m0_fichas::CONFIRMACION)
-                . '</label></div>';
-        }
-        echo '<div class="d-flex flex-wrap gap-2 mb-4">';
-        if ($sec > 1) {
-            echo '<button class="btn btn-outline-secondary" type="submit" name="action" value="fichaguardar" onclick="this.form.ir.value='
-                . ($sec - 1) . '">' . get_string('m0_anterior', 'local_chatbot') . '</button>';
-        }
-        echo '<input type="hidden" name="ir" value="' . ($ultima ? $sec : $sec + 1) . '">';
-        echo '<button class="btn btn-outline-primary" type="submit" name="action" value="fichaguardar">'
-            . get_string($ultima ? 'm0_guardar_borrador' : 'm0_guardar_seguir', 'local_chatbot') . '</button>';
-        if ($ultima) {
-            echo '<button class="btn btn-primary" type="submit" name="action" value="fichaenviar" data-espera="'
-                . s(get_string('m0_enviando', 'local_chatbot')) . '" onclick="return confirm('
-                . s(json_encode(get_string('m0_confirmar_envio', 'local_chatbot'))) . ');">' . get_string('m0_enviar', 'local_chatbot')
-                . '</button>';
-        }
-        echo '</div></form>' . m0_form::script();
-    }
+    echo local_chatbot_m0_ficha(m0_fichas::EXANTE, m0_fichas::exante(), $exante, 2, $url, $valores, $grupo, $hoy,
+        (array) ($exante ? ($exante->origenes['_valores'] ?? []) : []));
 } else {
-    // Pestana 3 (grupo de control): fichas durante y ex post. Se construye en la Fase B del plan.
-    echo '<div class="alert alert-info">' . get_string('m0_pestana3_pronto', 'local_chatbot') . '</div>';
+    // Pestana 3 (grupo de control): ficha durante y ficha ex post de su curso de referencia (0.1 §6).
+    $ficha = optional_param('ficha', '', PARAM_ALPHAEXT);
+    if (in_array($ficha, [m0_fichas::DURANTE, m0_fichas::EXPOST], true)
+            && m0::form_open($ficha, $grupo, $modalidad, $estados, $habilitadas)) {
+        $def = m0_fichas::get($ficha, $grupo, $modalidad);
+        $fuente = $ficha === m0_fichas::DURANTE ? ($exante ? $exante->data : []) : ($durante ? $durante->data : []);
+        echo '<p><a href="' . $url(3)->out(false) . '">&larr; ' . get_string('m0_volver_fichas', 'local_chatbot') . '</a></p>';
+        echo '<h4 class="h5">' . get_string('m0_ficha_' . $ficha, 'local_chatbot') . ' ' . local_chatbot_m0_badge($envios[$ficha])
+            . '</h4>';
+        echo local_chatbot_m0_ficha($ficha, $def, $envios[$ficha], 3, $url, $valores, $grupo, $hoy,
+            m0_fichas::preload($def, $fuente));
+    } else {
+        foreach ([m0_fichas::DURANTE, m0_fichas::EXPOST] as $f) {
+            $env = $envios[$f];
+            echo '<div class="card mb-3"><div class="card-body"><h4 class="h6 mb-2">' . get_string('m0_ficha_' . $f, 'local_chatbot')
+                . ' ' . local_chatbot_m0_badge($env) . '</h4>';
+            if (m0::form_open($f, $grupo, $modalidad, $estados, $habilitadas)) {
+                $boton = !$env ? 'm0_responder' : (in_array($env->estado, [m0::ENVIADA, m0::ACEPTADA], true) ? 'm0_ver_ficha'
+                    : 'm0_continuar');
+                echo '<a class="btn ' . ($boton === 'm0_ver_ficha' ? 'btn-outline-secondary' : 'btn-primary') . '" href="'
+                    . $url(3, ['ficha' => $f])->out(false) . '">' . get_string($boton, 'local_chatbot') . '</a>';
+            } else {
+                // Cerrada: la ex post espera la durante; con cursos en ejecucion, ademas, el calendario.
+                $porprevia = $f === m0_fichas::EXPOST && in_array($estados[m0_fichas::DURANTE], ['', m0::BORRADOR], true);
+                echo '<p class="small text-muted mb-0">' . get_string($porprevia ? 'm0_ficha_cerrada_ex_post' : 'm0_ficha_calendario',
+                    'local_chatbot') . '</p>';
+            }
+            echo '</div></div>';
+        }
+        if ($expost && $expost->estado === m0::ACEPTADA) {
+            echo '<div class="card mb-3 border-success"><div class="card-body">' . m0_textos_010::html(m0_textos_010::CIERRE, $valores)
+                . '</div></div>';
+        }
+    }
 }
 echo '</div>';
 ?>

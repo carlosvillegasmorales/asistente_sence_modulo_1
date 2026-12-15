@@ -373,6 +373,46 @@ class m0_fichas {
     }
 
     /**
+     * Precarga de una ficha desde la anterior (0.4 §5 y §6: durante desde la ex ante, ex post desde la durante): cada campo con
+     * «precarga» toma el valor del campo indicado. Si el origen es una tabla de fechas, toma la primera o la ultima
+     * («precarga_toma»). La persona confirma o corrige; el origen queda registrado al enviar (m0_ficha::origins()). Pura.
+     *
+     * @param array $def Ficha que se precarga.
+     * @param array $fuente Datos de la ficha anterior.
+     * @return array id del campo => valor propuesto.
+     */
+    public static function preload(array $def, array $fuente): array {
+        $salida = [];
+        foreach (m0_ficha::fields($def) as $id => $c) {
+            $origen = (string) ($c['precarga'] ?? '');
+            if ($origen === '' || !array_key_exists($origen, $fuente)) {
+                continue;
+            }
+            $valor = $fuente[$origen];
+            if (is_array($valor)) {
+                $fechas = [];
+                foreach ($valor as $fila) {
+                    foreach ((array) $fila as $x) {
+                        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $x)) {
+                            $fechas[] = (string) $x;
+                        }
+                    }
+                }
+                if (!$fechas) {
+                    continue;
+                }
+                sort($fechas);
+                $valor = ($c['precarga_toma'] ?? 'primera') === 'ultima' ? end($fechas) : reset($fechas);
+            }
+            $valor = trim((string) $valor);
+            if ($valor !== '') {
+                $salida[$id] = $valor;
+            }
+        }
+        return $salida;
+    }
+
+    /**
      * Precarga de la ficha ex ante desde el perfil (0.4 §4, A): solo si la persona indica que el ultimo curso es el mismo de P11.
      * La modalidad del perfil se traduce a las tres de la ficha.
      *

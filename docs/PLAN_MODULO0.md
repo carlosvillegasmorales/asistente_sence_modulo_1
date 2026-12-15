@@ -46,12 +46,18 @@ Piloto actual: modalidad **caso simulado**, composición **control y prueba**. R
 - **D-9 · Experiencia de usuario de los Módulos 2 y 3** (lección del Núcleo): marco de 980 px, título y subtítulo, barra de
   ruta, mismo estilo de tablero; las vistas usan los gráficos nativos de Moodle (0.9 §1).
 
+- **D-10 · Matrícula sin mostrar la identidad.** El seguimiento identifica a cada persona solo por su código (0.1 §8), pero la
+  administración debe matricularla en el módulo siguiente (0.6 §3). En vez de mostrar el nombre, el botón «Matricular en…»
+  inscribe la cuenta vinculada al código; solo lo ve quien puede matricular en el curso de destino.
+- **D-11 · El Módulo 2 exige el perfil aceptado**, no solo enviado (además de aceptación y línea base): en la prueba del 15-12
+  una cuenta con el perfil devuelto envió la línea base y habría pasado al Módulo 2.
+
 ## Fases
 
 | Fase | Para cuándo | Qué incluye |
 |---|---|---|
 | **A** | lun 21-12 | Tablas, interruptor, piloto y configuración del curso (grupos, secciones, enlaces). Código seudónimo. Pestaña 1: presentación, consentimiento del estudio, uso de IA (control) o declaración de la plataforma (prueba), «Sus datos», ficha de perfil. Pestaña 2: ficha ex ante (Anexo 1). Cola y tarea 1 (verificar y devolver campos). «Mis consentimientos» con retiro. «Cuenta de prueba». Verificadores. |
-| **B** | ~28-12 | «Línea base enviada» y condición de inicio del Módulo 2. Traspaso de perfil y declaración al Núcleo. Pestaña 3 del control (fichas durante y ex post, Anexos 2 y 3). Tarea 2 (valorar el autorreporte) con K1 y K2. Panel de seguimiento («Matricular en»). Privacy API del plugin. |
+| **B** | ~28-12 | **Hecho en v1.49.0:** pestaña 3 del control (durante y ex post), condición de inicio del Módulo 2 (aceptación, perfil aceptado y línea base), traspaso de perfil y aceptación al Núcleo, panel de seguimiento («Matricular en»). **Falta:** tarea 2 (valorar el autorreporte) con K1 y K2 y su registro de valoración; Privacy API; ajustes de privacidad del sitio (0.6 §2.2). |
 | **C** | ~primera semana de enero | Caso simulado: entregas A1, A2 y B, bandeja del equipo, cálculos del caso, precarga bloqueada con su origen en el Módulo 3, tareas 3, 5 y 6. Señales pendientes hacia el PDP. |
 | **D** | antes del cierre (~15-01) | Estabilidad (tarea 4, kappa), observaciones, vista 4 en modo piloto, análisis estadístico, tarea 7 e informe en Word. |
 | **E** | después del cierre | Anonimización a los 90 días, modo producción de la vista 4, otras modalidades. |

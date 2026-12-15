@@ -42,6 +42,12 @@ if (!\local_chatbot\ux::on('fichaexante')) {
 }
 
 $action = optional_param('action', '', PARAM_ALPHA);
+// Piloto del Modulo 0: el asistente no inicia el trabajo del Modulo 2 sin consentimiento, perfil aceptado y linea base
+// (Especificacion TI del Modulo 0, §9). Fuera de un piloto activo no hay condicion adicional.
+$m0gate = \local_chatbot\m0::m2_gate((int) $USER->id);
+$m0faltan = array_map(static function(string $k): string {
+    return get_string('m0_falta_' . $k, 'local_chatbot');
+}, $m0gate['faltan']);
 
 // --- Llamadas de la propia pagina mientras se valida ---
 if ($action === 'ejecutar' || $action === 'estado') {
@@ -52,7 +58,7 @@ if ($action === 'ejecutar' || $action === 'estado') {
         \core\session\manager::write_close();
         ignore_user_abort(true);
         core_php_time_limit::raise(300);
-        $estado = exante::run_validation($valid, $USER->id);
+        $estado = $m0faltan ? exante::ERROR : exante::run_validation($valid, $USER->id);
     } else {
         $estado = $DB->get_field('local_chatbot_exante_val', 'estado', ['id' => $valid, 'userid' => $USER->id]);
         if ($estado === exante::PROCESANDO) {
@@ -131,6 +137,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['guardar', 'vali
             // Control de entrada del Prompt Maestro: no se avanza y se pide lo que falta, en concreto.
             $tipo = \core\output\notification::NOTIFY_WARNING;
             $mensaje = get_string('exante_missing', 'local_chatbot', implode(' · ', $falta));
+        } else if ($m0faltan) {
+            $tipo = \core\output\notification::NOTIFY_WARNING;
+            $mensaje = get_string('m0_m2_falta', 'local_chatbot', implode(' · ', $m0faltan));
         } else if (!\local_chatbot\ai\provider_factory::is_configured()) {
             $tipo = \core\output\notification::NOTIFY_ERROR;
             $mensaje = get_string('exante_error_sinclave', 'local_chatbot');
@@ -310,6 +319,12 @@ function local_chatbot_exante_campo(array $campo, array $data, bool $oculto = fa
 }
 
 echo $OUTPUT->header();
+if ($m0faltan) {
+    echo '<div class="alert alert-warning">' . get_string('m0_m2_falta', 'local_chatbot', implode(' · ', $m0faltan))
+        . '<div class="mt-2"><a class="chatbot-gatebtn" href="' . (new moodle_url('/local/chatbot/m0.php',
+        ['courseid' => $m0gate['curso'], 'pestana' => 1]))->out(false) . '">' . get_string('m0_ir_modulo0', 'local_chatbot')
+        . '</a></div></div>';
+}
 ?>
 
 <div class="container-fluid" style="max-width: 900px;">

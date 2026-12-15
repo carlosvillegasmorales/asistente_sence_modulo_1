@@ -557,6 +557,10 @@ class m0_cola {
         if ($envio->ficha === m0_fichas::EXANTE && $part->grupo === m0::PRUEBA) {
             m0::set_profile_field($userid, 'lineabase', '1');
         }
+        if ($envio->ficha === m0_fichas::PERFIL && $part->grupo === m0::PRUEBA) {
+            // Traspaso al Nucleo: el Modulo 1 no vuelve a pedir el perfil (0.8 §9).
+            m0::transfer_to_nucleo($userid);
+        }
     }
 
     /**

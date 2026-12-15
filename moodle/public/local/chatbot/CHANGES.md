@@ -1,5 +1,34 @@
 # Changelog
 
+## M1-v1.49.0 (2026-12-15)
+
+**Módulo 0, Fase B (primera parte): pestaña 3, inicio del Módulo 2, traspaso al Núcleo y seguimiento del piloto.**
+
+- **Pestaña 3 del grupo de control** (0.1 §6): ficha durante (Anexo 2) y ficha ex post (Anexo 3), una sección por página, con
+  la misma verificación del asistente (tarea 1) y devolución por campo que la línea base. La durante se abre con la línea base
+  enviada y la ex post con la durante; con cursos en ejecución, además, «Ficha durante/ex post habilitada» (`m0::form_open()`).
+  Precarga desde la ficha anterior con su origen (`m0_fichas::preload()`): el plan de la ex ante y, en la ex post, el plan, la
+  primera y la última fecha y los participantes de la durante. Al aceptarse la ex post se muestra el cierre.
+- **Condición de inicio del Módulo 2 en el piloto** (0.8 §9): en la ficha ex-ante, el asistente no inicia sin la aceptación
+  vigente, el perfil **aceptado** y «Línea base enviada» (`m0::m2_gate()`); la página dice qué falta y lleva al Módulo 0. Fuera
+  de un piloto activo no cambia nada. Se exige el perfil aceptado porque en la prueba del 15-12 una cuenta con el perfil devuelto
+  envió la línea base.
+- **Traspaso al Núcleo** (0.8 §9; pauta 8.2): al aceptar la declaración de la plataforma y al aceptarse el perfil, el grupo de
+  prueba pasa perfil y aceptación a los cursos de `nucleocursos` (`m0::transfer_to_nucleo()`). Llena un perfil vacío o
+  incompleto; nunca pisa uno completo.
+- **Seguimiento del piloto** (`m0_seguimiento.php`, 0.1 §8 y 0.9 §3), para el equipo: avance y matrícula por código (etapa
+  completada, estado de cada ficha, módulo en que corresponde matricular y días sin actividad), filtros, exportación a planilla,
+  composición y balance del perfil (10 puntos porcentuales) y alertas (consentimientos pendientes, grupo bajo el tamaño de
+  referencia, desbalance). Sin valoraciones ni nombres: el botón «Matricular en…» inscribe la cuenta vinculada al código sin
+  mostrarla (solo para quien puede matricular en el curso de destino). Cursos de destino: `nucleom2curso`, `nucleom3curso` y el
+  primero de `nucleocursos`.
+
+  Las cuentas de prueba aparecen con su marca (el protocolo las recorre con matrícula secuencial), pero no cuentan en la
+  composición, el balance, las alertas ni la exportación. En el grupo de control, una ficha devuelta se muestra como lo
+  pendiente aunque la ex post ya esté aceptada.
+
+Probado en el VPS propio con el modelo real (cuentas de prueba de ambos grupos y del equipo). Verificador del Módulo 0: 91 casos. Sin cambios en la base: versión `2026121504`.
+
 ## M1-v1.48.3 (2026-12-15)
 
 **Módulo 0: más tiempo por intento y registro de los intentos fallidos.** En la prueba con el modelo real, la ficha ex ante del

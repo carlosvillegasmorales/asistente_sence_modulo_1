@@ -480,9 +480,9 @@ class m0_fichas_control {
                     'precarga' => 'du_1_plan'],
                 // El periodo son dos fechas: desde la primera y la ultima de DU.1.fechas.
                 ['id' => 'ep_id_desde', 'cod' => 'EP.ID.periodo.desde', 'tipo' => m0_ficha::T_FECHA,
-                    'label' => 'Período evaluado (fechas del curso) · Desde', 'precarga' => 'du_1_fechas'],
+                    'label' => 'Período evaluado (fechas del curso) · Desde', 'precarga' => 'du_1_fechas', 'precarga_toma' => 'primera'],
                 ['id' => 'ep_id_hasta', 'cod' => 'EP.ID.periodo.hasta', 'tipo' => m0_ficha::T_FECHA,
-                    'label' => 'Período evaluado (fechas del curso) · Hasta', 'precarga' => 'du_1_fechas'],
+                    'label' => 'Período evaluado (fechas del curso) · Hasta', 'precarga' => 'du_1_fechas', 'precarga_toma' => 'ultima'],
                 ['id' => 'ep_id_participantes', 'cod' => 'EP.ID.participantes', 'tipo' => m0_ficha::T_NUMERO,
                     'label' => 'N.º de participantes del grupo', 'precarga' => 'du_1_participantes'],
             ]],

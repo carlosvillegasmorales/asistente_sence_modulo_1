@@ -58,5 +58,11 @@ plataforma, no de personas, y el verificador comprueba que el código del módul
   sin grupo): avance por código, sin valoraciones.
 - `cli/configurar_modulo0.php --curso=ID --piloto=CODIGO [--crear-secciones] [--encender]` — m0cursos, nochatcourses, grupos,
   campos de perfil, piloto, botones en las pestañas, pestaña 3 restringida a «Control», enlace a «Sus datos».
+- **Fase B (v1.49.0).** Pestaña 3 del control: `m0::form_open()` (qué ficha se abre), `m0_fichas::preload()` (precarga desde la
+  ficha anterior) y `local_chatbot_m0_ficha()` en `m0.php` (formulario por secciones de las tres fichas). Inicio del Módulo 2:
+  `m0::m2_gate()` en `ficha_exante.php` (página, `validar` y `ejecutar`); exige perfil **aceptado** (D-11). Traspaso al Núcleo:
+  `m0::transfer_to_nucleo()` al aceptar la declaración de la plataforma y al aceptarse el perfil; nunca pisa un perfil completo
+  del Núcleo. Seguimiento: `m0_seguimiento.php` (`m0::stage()`, `balance()`, `alerts()`, `milestones()`); solo códigos, nunca
+  nombres (el verificador lo revisa); «Matricular en…» inscribe sin mostrar la identidad (D-10).
 - Tablas (`db/upgradelib.php`, `local_chatbot_m0_tablas()`, paso 2026121500): `m0_piloto`, `m0_part`, `m0_vinculo`,
   `m0_acepta`, `m0_envio`, `m0_llamada`. Verificadores `verificar_modulo0.php` y `verificar_esquema_m0.php`.

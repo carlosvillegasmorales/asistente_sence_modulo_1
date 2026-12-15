@@ -464,6 +464,77 @@ local_chatbot_verificar($notas[0] === 'intento 1 (240 s): servicio: transport_er
     && m0_cola::attempt_log([]) === null,
     'cola: cada intento fallido queda registrado con su número, duración y motivo, aunque el siguiente resulte');
 
+// --- Pestana 3: apertura de las fichas y precarga (0.1 §4 a §6; 0.4 §5 y §6) ---
+$e = [m0_fichas::PERFIL => 'aceptada', m0_fichas::EXANTE => 'enviada', m0_fichas::DURANTE => '', m0_fichas::EXPOST => ''];
+local_chatbot_verificar(m0::form_open(m0_fichas::PERFIL, m0::PRUEBA, 'caso_simulado', [])
+    && !m0::form_open(m0_fichas::EXANTE, m0::CONTROL, 'caso_simulado', [m0_fichas::PERFIL => 'borrador'])
+    && m0::form_open(m0_fichas::EXANTE, m0::CONTROL, 'caso_simulado', [m0_fichas::PERFIL => 'devuelta']),
+    'apertura: el perfil siempre; la ex ante, con el perfil enviado (aunque vuelva devuelto)');
+local_chatbot_verificar(m0::form_open(m0_fichas::DURANTE, m0::CONTROL, 'caso_simulado', $e)
+    && !m0::form_open(m0_fichas::DURANTE, m0::PRUEBA, 'caso_simulado', $e)
+    && !m0::form_open(m0_fichas::DURANTE, m0::CONTROL, 'caso_simulado', [m0_fichas::EXANTE => 'borrador'])
+    && !m0::form_open(m0_fichas::EXPOST, m0::CONTROL, 'caso_simulado', $e)
+    && m0::form_open(m0_fichas::EXPOST, m0::CONTROL, 'caso_simulado', [m0_fichas::DURANTE => 'devuelta'] + $e),
+    'apertura: durante y ex post solo en el grupo de control; la durante con la línea base enviada; la ex post con la durante');
+local_chatbot_verificar(!m0::form_open(m0_fichas::DURANTE, m0::CONTROL, 'cursos_en_ejecucion', $e)
+    && m0::form_open(m0_fichas::DURANTE, m0::CONTROL, 'cursos_en_ejecucion', $e, ['durante' => true])
+    && !m0::form_open(m0_fichas::EXPOST, m0::CONTROL, 'cursos_en_ejecucion', [m0_fichas::DURANTE => 'aceptada'] + $e,
+        ['durante' => true])
+    && m0::form_open(m0_fichas::EXPOST, m0::CONTROL, 'cursos_en_ejecucion', [m0_fichas::DURANTE => 'aceptada'] + $e,
+        ['durante' => true, 'expost' => true]),
+    'apertura: con cursos en ejecución, además, «Ficha durante/ex post habilitada» (calendario del curso)');
+$pd = m0_fichas::preload(m0_fichas::get(m0_fichas::DURANTE, m0::CONTROL, 'caso_simulado'), ['a_plan' => 'Electricidad domiciliaria']);
+$pe = m0_fichas::preload(m0_fichas::get(m0_fichas::EXPOST, m0::CONTROL, 'caso_simulado'), ['du_1_plan' => 'Electricidad',
+    'du_1_fechas' => [['fecha' => '2026-10-02'], ['fecha' => '2026-09-07'], ['fecha' => '']], 'du_1_participantes' => '18']);
+local_chatbot_verificar(($pd['du_1_plan'] ?? '') === 'Electricidad domiciliaria'
+    && $pe === ['ep_id_curso' => 'Electricidad', 'ep_id_desde' => '2026-09-07', 'ep_id_hasta' => '2026-10-02',
+        'ep_id_participantes' => '18'],
+    'precarga: la durante toma el plan de la ex ante; la ex post, el plan, la primera y la última fecha y los participantes de la '
+    . 'durante' . ($pe ? ' (' . json_encode($pe) . ')' : ''));
+local_chatbot_verificar(m0_fichas::preload(m0_fichas::get(m0_fichas::EXPOST, m0::CONTROL, 'caso_simulado'), ['du_1_fechas' => []]) === [],
+    'precarga: sin datos de origen no se propone nada');
+
+// --- Fase B: condicion de inicio del Modulo 2, traspaso al Nucleo y seguimiento (0.8 §9; 0.1 §8) ---
+local_chatbot_verificar(m0::m2_missing(true, 'aceptada', true) === []
+    && m0::m2_missing(false, 'devuelta', false) === ['consentimiento', 'perfil', 'lineabase']
+    && m0::m2_missing(true, 'enviada', true) === ['perfil'],
+    'Módulo 2: el asistente inicia con aceptación vigente, perfil aceptado (no basta enviado) y línea base');
+$m0perfil = ['p1' => 'facilitador', 'p11_curso' => 'Electricidad'];
+local_chatbot_verificar(m0::nucleo_transfer([], false, false, $m0perfil, true) === [$m0perfil, true]
+    && m0::nucleo_transfer([], false, false, [], true) === [[], true]
+    && m0::nucleo_transfer(['p1' => 'docente'], true, true, $m0perfil, true) === null
+    && m0::nucleo_transfer(['p1' => 'docente'], true, false, $m0perfil, true) === [['p1' => 'docente'], true]
+    && m0::nucleo_transfer(['p1' => 'docente'], false, true, $m0perfil, true) === [$m0perfil, false]
+    && m0::nucleo_transfer([], false, false, [], false) === null,
+    'traspaso al Núcleo: llena un perfil vacío o incompleto, nunca pisa uno completo, y sella la aceptación solo si falta');
+$ok = ['perfil' => 'aceptada', 'ex_ante' => 'aceptada'];
+local_chatbot_verificar(m0::stage(m0::PRUEBA, true, $ok, true, false, false) === ['etapa' => 'lineabase', 'modulo' => 'm2']
+    && m0::stage(m0::PRUEBA, true, $ok, true, true, false) === ['etapa' => 'diseno', 'modulo' => 'm3']
+    && m0::stage(m0::PRUEBA, true, $ok, true, true, true) === ['etapa' => 'fase4', 'modulo' => 'm1']
+    && m0::stage(m0::PRUEBA, true, ['perfil' => 'devuelta', 'ex_ante' => 'aceptada'], true, false, false)['modulo'] === ''
+    && m0::stage(m0::PRUEBA, false, [], false, false, false)['etapa'] === 'pendiente',
+    'seguimiento: el grupo de prueba se matricula en el Módulo 2 (línea base con perfil aceptado), 3 (diseño validado) y 1 '
+    . '(Fase 4 cerrada)');
+local_chatbot_verificar(m0::stage(m0::CONTROL, true, $ok, false, false, false) === ['etapa' => 'lineabase', 'modulo' => '']
+    && m0::stage(m0::CONTROL, true, $ok + ['durante' => 'enviada'], false, false, false)['etapa'] === 'durante'
+    && m0::stage(m0::CONTROL, true, $ok + ['durante' => 'devuelta'], false, false, false)['etapa'] === 'devuelta'
+    && m0::stage(m0::CONTROL, true, $ok + ['durante' => 'aceptada', 'ex_post' => 'aceptada'], false, false, false)['etapa'] === 'expost'
+    && m0::stage(m0::CONTROL, true, $ok + ['durante' => 'devuelta', 'ex_post' => 'aceptada'], false, false, false)['etapa'] === 'devuelta',
+    'seguimiento: el grupo de control avanza por sus fichas, sin matrícula; una ficha devuelta se muestra como devuelta');
+$perfiles = [];
+for ($i = 0; $i < 10; $i++) {
+    $perfiles[] = ['grupo' => m0::PRUEBA, 'datos' => ['p1' => $i < 5 ? 'facilitador' : 'docente', 'p5' => 'presencial']];
+    $perfiles[] = ['grupo' => m0::CONTROL, 'datos' => ['p1' => $i < 7 ? 'facilitador' : 'docente', 'p5' => 'presencial']];
+}
+$bal = m0::balance($perfiles);
+local_chatbot_verificar($bal['p1']['diferencia'] == 20.0 && !$bal['p1']['balanceado'] && $bal['p5']['balanceado']
+    && $bal['p5']['diferencia'] == 0.0 && m0::balance(array_slice($perfiles, 0, 1)) === [],
+    'balance: diferencia en puntos porcentuales por campo; más de 10 es desbalance; con un solo grupo no se compara');
+local_chatbot_verificar(m0::alerts([m0::PRUEBA => 25, m0::CONTROL => 30], 30, 1, $bal)
+    === [['consentimientos', 1], ['tamano_prueba', 25], ['desbalance', 'P1']]
+    && m0::alerts([m0::PRUEBA => 30, m0::CONTROL => 30], 30, 0, []) === [],
+    'alertas: consentimientos pendientes, grupo bajo el tamaño de referencia y desbalance; sin alertas de plazo');
+
 // --- Borrado de las cuentas de prueba (0.6 §2.3) ---
 $plan = m0::test_purge_plan([
     ['partid' => 1, 'prueba' => 1, 'userid' => 10, 'marcada' => true],
@@ -483,6 +554,10 @@ foreach (glob(__DIR__ . '/../classes/m0*.php') as $f) {
     $codigo .= file_get_contents($f);
 }
 $codigo .= file_get_contents(__DIR__ . '/../m0.php');
+$seguimiento = (string) file_get_contents(__DIR__ . '/../m0_seguimiento.php');
+$codigo .= $seguimiento;
+local_chatbot_verificar(!preg_match('/fullname\(|->firstname|->lastname|->email|->username/', $seguimiento),
+    'seguimiento: la persona se identifica solo con su código (sin nombre, correo ni usuario: 0.1 §8)');
 local_chatbot_verificar(!preg_match('/grade_update|grade_item|gradebook|grade_grades/', $codigo),
     'el Módulo 0 no escribe en el libro de calificaciones (regla del proyecto y 0.1 §3.3)');
 
