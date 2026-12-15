@@ -1,5 +1,17 @@
 # Changelog
 
+## M1-v1.48.3 (2026-12-15)
+
+**Módulo 0: más tiempo por intento y registro de los intentos fallidos.** En la prueba con el modelo real, la ficha ex ante del
+grupo de prueba tardó 195 s: el primer intento se cortó a los 150 s y no quedó registrado por qué, porque el segundo resultó.
+
+- Cada intento al modelo tiene ahora 240 s (`m0_cola::MAX_SEGUNDOS`): un intento lento termina en vez de empezar de nuevo.
+  La recuperación de llamadas detenidas sigue en 600 s desde el último intento (`RECUPERAR_SEGUNDOS`); el verificador exige
+  que un intento quepa con margen, para que una llamada viva no se ejecute dos veces.
+- Cada intento fallido queda en `errordet` con su número, duración y motivo, también cuando un intento posterior resulta.
+  `cli/m0_cola.php --estado` lista además las llamadas que resultaron después de reintentar.
+- `gemini_client` agrega al error `transport_error` el detalle de cURL (por ejemplo, el corte por tiempo), sin la clave.
+
 ## M1-v1.48.2 (2026-12-15)
 
 **Módulo 0: la verificación de las fichas deja de agotar el tiempo.** En la prueba con el modelo real (VPS propio, ficha ex ante

@@ -36,6 +36,12 @@ if ($options['estado'] || $options['reintentar'] || $options['procesar']) {
     }
     foreach ($DB->get_records('local_chatbot_m0_llamada', ['estado' => m0_cola::ERROR], 'id DESC', '*', 0, 20) as $ll) {
         echo "  ERROR {$ll->id}  tarea {$ll->tarea} ({$ll->subtipo})  {$ll->errorcod}: "
-            . core_text::substr((string) $ll->errordet, 0, 160) . "\n";
+            . core_text::substr((string) $ll->errordet, 0, 400) . "\n";
+    }
+    // Las que resultaron despues de reintentar: por que fallaron los intentos anteriores.
+    foreach ($DB->get_records_select('local_chatbot_m0_llamada', 'estado = :ok AND intentos > 1', ['ok' => m0_cola::OK],
+            'id DESC', '*', 0, 20) as $ll) {
+        echo "  REINTENTADA {$ll->id}  tarea {$ll->tarea} ({$ll->subtipo})  {$ll->intentos} intentos: "
+            . core_text::substr((string) $ll->errordet, 0, 400) . "\n";
     }
 }

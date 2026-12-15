@@ -454,6 +454,16 @@ foreach ($kdocx as $clave => $rel) {
 local_chatbot_verificar(isset(m0_cola::PENSAMIENTO[1]) && array_diff(m0_cola::PENSAMIENTO, ['minimal', 'low', 'medium', 'high']) === [],
     'tarea 1: nivel de pensamiento fijado y válido para Gemini 3');
 
+// Tiempos: un intento cabe holgado antes de que la cola recupere la llamada (si no, una llamada viva se ejecutaria dos veces).
+local_chatbot_verificar(m0_cola::MAX_SEGUNDOS >= 200 && m0_cola::MAX_SEGUNDOS + 120 < m0_cola::RECUPERAR_SEGUNDOS,
+    'cola: el límite de un intento (' . m0_cola::MAX_SEGUNDOS . ' s) deja margen antes de recuperar la llamada ('
+    . m0_cola::RECUPERAR_SEGUNDOS . ' s)');
+$notas = [m0_cola::attempt_note(1, 240.4, 'servicio: transport_error '), m0_cola::attempt_note(2, 31.6, 'la salida no es un JSON válido')];
+local_chatbot_verificar($notas[0] === 'intento 1 (240 s): servicio: transport_error'
+    && m0_cola::attempt_log($notas) === 'intento 1 (240 s): servicio: transport_error | intento 2 (32 s): la salida no es un JSON válido'
+    && m0_cola::attempt_log([]) === null,
+    'cola: cada intento fallido queda registrado con su número, duración y motivo, aunque el siguiente resulte');
+
 // --- Borrado de las cuentas de prueba (0.6 §2.3) ---
 $plan = m0::test_purge_plan([
     ['partid' => 1, 'prueba' => 1, 'userid' => 10, 'marcada' => true],

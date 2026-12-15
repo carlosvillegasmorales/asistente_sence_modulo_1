@@ -31,8 +31,17 @@ class m0_cola {
     /** @var int Intentos por llamada: el primero y dos reintentos (0.8 §6.1). */
     const INTENTOS = 3;
 
-    /** @var int Segundos maximos de una llamada al modelo. */
-    const MAX_SEGUNDOS = 150;
+    /**
+     * @var int Segundos maximos de un intento. 150 cortaba intentos que iban a terminar: en la prueba del 15-12-2026 la
+     * verificacion de una ficha ex ante tardo hasta 123 s sin fijar el pensamiento y un intento con «medium» se corto igual.
+     */
+    const MAX_SEGUNDOS = 240;
+
+    /**
+     * @var int Una llamada «procesando» sin movimiento por mas de esto vuelve a la cola (su proceso murio). Debe superar un
+     * intento con holgura, porque cada intento renueva la marca de tiempo: si no, una llamada viva se ejecutaria dos veces.
+     */
+    const RECUPERAR_SEGUNDOS = 600;
 
     /** @var float Temperatura minima, para que la valoracion sea estable (0.8 §13). */
     const TEMPERATURA = 0.0;
@@ -229,6 +238,29 @@ class m0_cola {
     }
 
     /**
+     * Nota de un intento fallido: numero, duracion y motivo. Funcion pura.
+     *
+     * @param int $intento
+     * @param float $segundos
+     * @param string $motivo
+     * @return string
+     */
+    public static function attempt_note(int $intento, float $segundos, string $motivo): string {
+        return 'intento ' . $intento . ' (' . (int) round($segundos) . ' s): ' . trim($motivo);
+    }
+
+    /**
+     * Registro de los intentos fallidos de una llamada, para errordet: se guarda tambien cuando un intento posterior
+     * resulta, para poder ver por que se reintento. Funcion pura.
+     *
+     * @param string[] $notas Notas de attempt_note(), en orden.
+     * @return string|null null si no hubo fallas.
+     */
+    public static function attempt_log(array $notas): ?string {
+        return $notas ? \core_text::substr(implode(' | ', $notas), 0, 2000) : null;
+    }
+
+    /**
      * El objeto JSON de la respuesta del modelo (tolera texto o cercas de codigo alrededor). Funcion pura.
      *
      * @param string|null $texto
@@ -397,7 +429,7 @@ class m0_cola {
         global $DB;
         [$en, $params] = $DB->get_in_or_equal(self::IMPLEMENTADAS, SQL_PARAMS_NAMED);
         $DB->execute("UPDATE {local_chatbot_m0_llamada} SET estado = :pend WHERE estado = :proc AND timemodified < :limite",
-            ['pend' => self::PENDIENTE, 'proc' => self::PROCESANDO, 'limite' => time() - 600]);
+            ['pend' => self::PENDIENTE, 'proc' => self::PROCESANDO, 'limite' => time() - self::RECUPERAR_SEGUNDOS]);
         $ids = $DB->get_fieldset_select('local_chatbot_m0_llamada', 'id', "estado = :pend AND tarea $en",
             ['pend' => self::PENDIENTE] + $params, 'id ASC', 0, $max);
         $n = 0;
@@ -460,26 +492,28 @@ class m0_cola {
 
         $modelo = (string) ai\provider_factory::get_configured_model();
         $intentos = (int) $ll->intentos;
-        $ultimo = '';
+        $fallas = [];
         $salida = '';
         while ($intentos < self::INTENTOS) {
             $intentos++;
             \core_php_time_limit::raise(self::MAX_SEGUNDOS + 30);
             $DB->set_field('local_chatbot_m0_llamada', 'timemodified', time(), ['id' => $ll->id]);
+            $inicio = microtime(true);
             $resp = self::generate($prompt, $modelo, self::PENSAMIENTO[1] ?? null);
             if (isset($resp['error'])) {
-                $ultimo = 'servicio: ' . \core_text::substr((string) json_encode($resp['error']), 0, 300);
+                $fallas[] = self::attempt_note($intentos, microtime(true) - $inicio,
+                    'servicio: ' . \core_text::substr((string) json_encode($resp['error'], JSON_UNESCAPED_UNICODE), 0, 300));
                 continue;
             }
             $salida = (string) gemini_client::extract_text($resp);
             $r = self::parse($salida);
             if ($r === null) {
-                $ultimo = 'la salida no es un JSON válido';
+                $fallas[] = self::attempt_note($intentos, microtime(true) - $inicio, 'la salida no es un JSON válido');
                 continue;
             }
             $error = self::header_error($r, 1, (string) $part->codigo);
             if ($error !== null) {
-                $ultimo = $error;
+                $fallas[] = self::attempt_note($intentos, microtime(true) - $inicio, $error);
                 continue;
             }
             $base = ['intentos' => $intentos, 'salida' => \core_text::substr($salida, 0, 60000), 'modelo' => $modelo,
@@ -488,20 +522,22 @@ class m0_cola {
             if ($r['estado_registro'] === 'error') {
                 // El asistente rechazo la tarea: se registra y se avisa (0.8 §6.1).
                 return [self::ERROR, $base + ['errorcod' => (string) $r['error']['codigo'],
-                    'errordet' => \core_text::substr((string) ($r['error']['detalle'] ?? ''), 0, 1000)]];
+                    'errordet' => \core_text::substr(trim((string) ($r['error']['detalle'] ?? '') . ' '
+                        . (self::attempt_log($fallas) ?? '')), 0, 2000)]];
             }
             $v = self::validate_t1($r, (string) $envio->ficha, $def, $envio->data);
             if (isset($v['error'])) {
-                $ultimo = $v['error'];
+                $fallas[] = self::attempt_note($intentos, microtime(true) - $inicio, $v['error']);
                 continue;
             }
             m0_envio::apply_verification($envio, $v['resultado'], $v['devueltos']);
             if ($v['resultado'] === m0::ACEPTADA) {
                 self::after_acceptance($envio, $part, (int) $userid);
             }
-            return [self::OK, $base + ['errorcod' => null, 'errordet' => null]];
+            // Si hubo intentos fallidos antes, quedan registrados aunque este haya resultado.
+            return [self::OK, $base + ['errorcod' => null, 'errordet' => self::attempt_log($fallas)]];
         }
-        return [self::ERROR, ['intentos' => $intentos, 'errorcod' => 'salida_invalida', 'errordet' => $ultimo,
+        return [self::ERROR, ['intentos' => $intentos, 'errorcod' => 'salida_invalida', 'errordet' => self::attempt_log($fallas),
             'salida' => \core_text::substr($salida, 0, 60000), 'modelo' => $modelo, 'entrada' => $paquete]];
     }
 

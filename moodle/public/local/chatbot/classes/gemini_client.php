@@ -95,7 +95,9 @@ class gemini_client {
             if ($curlerr !== '') {
                 debugging('local_chatbot gemini_client: cURL error: ' . $curlerr, DEBUG_DEVELOPER);
             }
-            return ['error' => ['code' => 0, 'message' => 'transport_error']];
+            // El detalle (p. ej. «Operation timed out after 240001 milliseconds») sirve para el diagnostico; nunca la clave.
+            return ['error' => ['code' => 0, 'message' => 'transport_error',
+                'detalle' => substr(str_replace($apikey, '***', $curlerr), 0, 200)]];
         }
 
         return $result;
