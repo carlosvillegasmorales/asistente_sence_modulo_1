@@ -35,16 +35,19 @@ Para responder sobre un módulo **sin haber abierto su código**, leer primero s
 Compartidos: `classes/material_ui.php` (Módulos 2 y 3: un cambio afecta a los dos), `classes/informe_ficha_pdf.php`
 (fichas de los Módulos 2 y 3) y `classes/kb_router.php` (librerías `m2`, `m3` y `nucleo`).
 
-Skills del proyecto (`.claude/skills/`): `desplegar` (los dos VPS), `revisar-seguridad` y `revision-visual`.
+Skills del proyecto (`.claude/skills/`): `desplegar` (los dos VPS), `revisar-seguridad` y `revision-visual`. Son las
+únicas: la antigua carpeta `.agents/skills/` (agentes genéricos de Moodle con MySQL/Apache y «calificaciones») se borró
+el 15-12-2026 porque contradecía este proyecto; no recrearla.
 
 ## Piezas transversales del plugin
 
 - `cli/verificar_*.php` — la suite de pruebas del proyecto (no hay PHPUnit
   configurado). Correr todos antes de dar por cerrado cualquier cambio:
   ```bash
-  for f in local/chatbot/cli/verificar_*.php; do php $f; done
+  cd moodle/public/local/chatbot
+  for f in cli/verificar_*.php; do php $f; done
   ```
-  Deben pasar sin fallos.
+  Deben pasar sin fallos (es el mismo comando que corre el CI).
   `verificar_puente.php` y `verificar_versionado.php` necesitan base de datos:
   solo corren en el servidor. `verificar_idiomas.php` compara `lang/en` con `lang/es`:
   toda cadena nueva va en **los dos**, porque Moodle arma las claves desde el

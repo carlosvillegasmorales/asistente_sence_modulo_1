@@ -1,7 +1,12 @@
-# Asistente de IA — Módulo 1 · versión final
+# Asistente de IA — SENCE / Interfases Consultores
 
-Estado del proyecto al **20-10-2026**: Moodle **5.2.2** con el plugin del asistente (`local_chatbot`) en
-**M1-v1.16.11**, la misma versión que corre en los dos servidores (el propio y el del cliente).
+Estado del repositorio al **15-12-2026**: Moodle **5.2.1+** (Build 20260722) con el plugin del asistente
+(`local_chatbot`) en **M1-v1.47.0** (versión `2026113023`). El plugin cubre el Módulo 1 anterior (Tutor, Coach,
+Evaluador formativo), el nuevo Módulo 1 «Núcleo» (rama `modulo1-nucleo`) y los Módulos 2 y 3.
+
+Los dos servidores (el propio y el del cliente) deben estar en la misma versión, pero este archivo no la registra:
+para saber qué corre en cada uno, ver la última entrada de `docs/ESTADO_TRABAJO.md` o comprobarlo con la skill
+`desplegar`.
 
 Es el proyecto completo en un solo repositorio, sin historial previo. El plugin está **dentro**, en
 `moodle/public/local/chatbot/`, como archivos normales: basta con clonar.
@@ -19,13 +24,16 @@ Es el proyecto completo en un solo repositorio, sin historial previo. El plugin 
 
 ## Pruebas
 
-No hay PHPUnit. La suite son los verificadores del plugin (748 casos, 44 celdas de la matriz de acceso y 917 claves
-de idioma al 17-10-2026):
+No hay PHPUnit. La suite son los **47 verificadores** del plugin, que al 15-12-2026 pasan todos sin fallos (3.076
+claves de idioma en `lang/es` y `lang/en`). Es el mismo comando que corre el CI:
 
 ```bash
 cd moodle/public/local/chatbot
 for f in cli/verificar_*.php; do php $f; done
 ```
+
+`verificar_puente.php` y `verificar_versionado.php` necesitan un Moodle con base de datos: en local y en el CI se
+saltan solos y solo se prueban en el servidor.
 
 ## Lo que este repositorio no trae, a propósito
 
