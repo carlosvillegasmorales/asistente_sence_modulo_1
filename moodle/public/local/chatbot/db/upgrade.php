@@ -1133,5 +1133,18 @@ function xmldb_local_chatbot_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113012, 'local', 'chatbot');
     }
 
+    if ($oldversion < 2026121500) {
+        // Modulo 0 «Calidad de la plataforma» (plan: docs/PLAN_MODULO0.md): pilotos, participantes con codigo seudonimo,
+        // vinculo con la cuenta, aceptaciones versionadas, envios de las fichas y cola de llamadas al asistente. Definidas una
+        // sola vez en db/upgradelib.php (local_chatbot_m0_tablas()), iguales a las de install.xml.
+        require_once(__DIR__ . '/upgradelib.php');
+        foreach (local_chatbot_m0_tablas() as $table) {
+            if (!$dbman->table_exists($table)) {
+                $dbman->create_table($table);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026121500, 'local', 'chatbot');
+    }
+
     return true;
 }

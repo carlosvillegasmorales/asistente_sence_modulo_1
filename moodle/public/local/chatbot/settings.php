@@ -125,6 +125,16 @@ if ($hassiteconfig) {
         PARAM_TEXT
     ));
 
+    // Modulo 0 «Calidad de la plataforma»: cursos donde funciona (los pone cli/configurar_modulo0.php) y datos institucionales
+    // de la declaracion de la plataforma (3.3, seccion 2, entre corchetes en el original). Cambiar un dato cambia la version del
+    // texto: se vuelve a pedir la aceptacion al ingresar.
+    $settings->add(new admin_setting_configtext('local_chatbot/m0cursos', get_string('m0cursos_setting', 'local_chatbot'),
+        get_string('m0cursos_setting_desc', 'local_chatbot'), '', PARAM_TEXT));
+    foreach (array_keys(\local_chatbot\m0_textos::DATOS) as $ajuste) {
+        $settings->add(new admin_setting_configtext('local_chatbot/' . $ajuste, get_string($ajuste . '_setting', 'local_chatbot'),
+            get_string('m0dato_setting_desc', 'local_chatbot'), '', PARAM_TEXT));
+    }
+
     // Modulo 1 «Nucleo»: cursos de los Modulos 2 y 3 a los que enlaza la pestana 6 (articulacion); 0 = sin enlace.
     foreach (['nucleom2curso', 'nucleom3curso'] as $ajuste) {
         $settings->add(new admin_setting_configtext('local_chatbot/' . $ajuste, get_string($ajuste . '_setting', 'local_chatbot'),

@@ -1145,5 +1145,140 @@
         <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_chatbot_m0_piloto" COMMENT="Modulo 0: pilotos del estudio y sus parametros (0.1 seccion 2)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Curso del Modulo 0"/>
+        <FIELD NAME="codigo" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="Codigo del piloto"/>
+        <FIELD NAME="objetivo" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Objetivo declarado: orienta el informe de cierre"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="piloto_activo" SEQUENCE="false" COMMENT="piloto_activo o produccion"/>
+        <FIELD NAME="modalidad" TYPE="char" LENGTH="30" NOTNULL="true" DEFAULT="caso_simulado" SEQUENCE="false" COMMENT="caso_simulado o cursos_en_ejecucion"/>
+        <FIELD NAME="composicion" TYPE="char" LENGTH="30" NOTNULL="true" DEFAULT="control_y_prueba" SEQUENCE="false" COMMENT="control_y_prueba, solo_control o solo_prueba"/>
+        <FIELD NAME="tamano" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="30" SEQUENCE="false" COMMENT="Tamano de referencia por grupo: bajo ese numero la comparacion es referencial"/>
+        <FIELD NAME="timeopen" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timeclose" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 mientras esta abierto"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="codigo" UNIQUE="true" FIELDS="codigo"/>
+        <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_m0_part" COMMENT="Modulo 0: participantes del piloto con su codigo seudonimo; el vinculo con la cuenta va en m0_vinculo">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="pilotoid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="codigo" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="Codigo seudonimo aleatorio y neutro"/>
+        <FIELD NAME="grupo" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="prueba o control (grupo de Moodle)"/>
+        <FIELD NAME="prueba" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Cuenta de prueba: excluida de la vista 4, las exportaciones y el analisis"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="codigo" UNIQUE="true" FIELDS="codigo"/>
+        <INDEX NAME="pilotoid" UNIQUE="false" FIELDS="pilotoid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_m0_vinculo" COMMENT="Modulo 0: vinculo entre el codigo seudonimo y la cuenta; se borra al anonimizar el piloto">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="partid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="partid" UNIQUE="true" FIELDS="partid"/>
+        <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_m0_acepta" COMMENT="Modulo 0: aceptaciones y retiros de los textos, por persona, texto y version">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Curso donde se acepto"/>
+        <FIELD NAME="texto" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false" COMMENT="estudio, ia_estudio o plataforma"/>
+        <FIELD NAME="version" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="Version declarada y huella del texto"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="aceptada" SEQUENCE="false" COMMENT="aceptada o retirada"/>
+        <FIELD NAME="modulo" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="m0" SEQUENCE="false" COMMENT="Modulo de origen"/>
+        <FIELD NAME="timeaccepted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timewithdrawn" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_texto" UNIQUE="false" FIELDS="userid, texto"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_m0_envio" COMMENT="Modulo 0: envios de las fichas del estudio (perfil, ex ante, durante y ex post) con su origen y devoluciones">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="partid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="ficha" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="perfil, ex_ante, durante o ex_post"/>
+        <FIELD NAME="versionform" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="Version del formulario"/>
+        <FIELD NAME="modalidad" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false" COMMENT="Modalidad del piloto al responder"/>
+        <FIELD NAME="datos" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Respuestas por item, en JSON (en el perfil, la version del ingreso)"/>
+        <FIELD NAME="origen" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Origen de los datos precargados (precarga o persona), en JSON"/>
+        <FIELD NAME="actualizaciones" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Perfil: actualizaciones fechadas despues del ingreso, en JSON"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="borrador" SEQUENCE="false" COMMENT="borrador, enviada, devuelta o aceptada"/>
+        <FIELD NAME="devueltos" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Campos devueltos por la verificacion con su motivo, en JSON"/>
+        <FIELD NAME="rondas" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Reenvios tras una devolucion"/>
+        <FIELD NAME="timedraft" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timesubmitted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timeaccepted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="partid_ficha" UNIQUE="true" FIELDS="partid, ficha"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_chatbot_m0_llamada" COMMENT="Modulo 0: cola de llamadas al asistente, con su salida, sus reintentos y sus errores">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="partid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="evento" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="tarea" TYPE="int" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="Tarea del prompt maestro, 1 a 7"/>
+        <FIELD NAME="subtipo" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false" COMMENT="Ficha, entrega o subtipo de la tarea"/>
+        <FIELD NAME="ref" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Envio u objeto que se procesa"/>
+        <FIELD NAME="clave" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="Idempotencia: evento, persona, tarea y version (sha1)"/>
+        <FIELD NAME="estado" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pendiente" SEQUENCE="false" COMMENT="pendiente, procesando, ok o error"/>
+        <FIELD NAME="intentos" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="entrada" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Paquete de entrada enviado (seudonimizado)"/>
+        <FIELD NAME="salida" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Registro devuelto por el asistente"/>
+        <FIELD NAME="errorcod" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="errordet" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="modelo" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="versionprompt" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="versionconoc" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="avisado" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Aviso a la administracion"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timedone" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="clave" UNIQUE="true" FIELDS="clave"/>
+        <INDEX NAME="estado_tarea" UNIQUE="false" FIELDS="estado, tarea"/>
+        <INDEX NAME="partid" UNIQUE="false" FIELDS="partid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

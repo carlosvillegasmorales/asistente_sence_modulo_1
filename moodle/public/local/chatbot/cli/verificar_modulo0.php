@@ -1,0 +1,416 @@
+<?php
+/**
+ * Verifica el Modulo 0 «Calidad de la plataforma» sin base de datos (plan: docs/PLAN_MODULO0.md).
+ *
+ * - Fichas (producto 0.4): ids y codigos de item unicos; condiciones, tablas y precargas que apuntan a campos existentes; el
+ *   formulario no pregunta el grupo ni el nombre; P12 y P13 solo en el grupo de prueba; P11 segun grupo y modalidad; y, si
+ *   el envio del cliente esta en docs/, cada opcion de las fichas ex ante, durante y ex post es textual de su anexo.
+ * - Motor de formularios (m0_ficha): opciones excluyentes, «Otro», condiciones (tambien encadenadas), obligatorias por
+ *   opcion, tablas, fechas, devolucion por campo, origen de la precarga e items para el asistente sin datos privados.
+ * - Textos (3.3 y producto 0.10): las dos declaraciones textuales del cliente, la version con huella, los datos entre
+ *   corchetes, la presentacion y el consentimiento del estudio sin revelar que grupo recibe la plataforma, y el catalogo de
+ *   motivos.
+ * - Cola (0.8 §6.1 y prompt 0.7): clave de idempotencia, tareas habilitadas por parametros, paquete sin grupo ni nombre,
+ *   lectura del JSON, encabezado comun y esquema de la tarea 1; el prompt maestro es el del cliente, sin cambios.
+ * - Regla del proyecto: nada del Modulo 0 escribe en el libro de calificaciones.
+ *
+ * Uso:  php cli/verificar_modulo0.php
+ */
+
+require_once(__DIR__ . '/_puro.php');
+if (!function_exists('s')) {
+    function s($t) {
+        return htmlspecialchars((string) $t, ENT_QUOTES, 'UTF-8');
+    }
+}
+foreach (['ux', 'nucleo', 'modulo2_setup', 'modulo3_setup', 'nucleo_setup', 'nucleo_perfil', 'm0', 'm0_ficha', 'm0_fichas',
+        'm0_fichas_control', 'm0_textos', 'm0_textos_010', 'm0_consent', 'm0_cola'] as $clase) {
+    if (file_exists(__DIR__ . '/../classes/' . $clase . '.php')) {
+        require_once(__DIR__ . '/../classes/' . $clase . '.php');
+    }
+}
+
+use local_chatbot\m0;
+use local_chatbot\m0_cola;
+use local_chatbot\m0_consent;
+use local_chatbot\m0_ficha;
+use local_chatbot\m0_fichas;
+use local_chatbot\m0_textos;
+use local_chatbot\m0_textos_010;
+
+$fallidos = 0;
+$total = 0;
+function local_chatbot_verificar(bool $condicion, string $descripcion): void {
+    global $fallidos, $total;
+    $total++;
+    if (!$condicion) {
+        echo "  FALLA  {$descripcion}\n";
+        $fallidos++;
+    }
+}
+
+/** Texto de un .docx (todas las celdas y parrafos), con espacios normalizados. */
+function local_chatbot_docx_text(string $ruta): ?string {
+    if (!is_file($ruta) || !class_exists('ZipArchive')) {
+        return null;
+    }
+    $z = new ZipArchive();
+    if ($z->open($ruta) !== true) {
+        return null;
+    }
+    $xml = (string) $z->getFromName('word/document.xml');
+    $z->close();
+    $xml = preg_replace(['/<w:tab\/>/', '/<\/w:p>/'], [' ', "\n"], $xml);
+    return local_chatbot_norm(html_entity_decode(strip_tags((string) $xml), ENT_QUOTES | ENT_XML1, 'UTF-8'));
+}
+
+function local_chatbot_norm(string $t): string {
+    return trim((string) preg_replace('/\s+/u', ' ', str_replace(["\u{00A0}", '☐'], ' ', $t)));
+}
+
+$envio = realpath(__DIR__ . '/../../../../../docs/Envío TI - Módulo 0/Envío TI - Módulo 0');
+$k = $envio ? $envio . '/2 Configuración del asistente/Conocimiento - todas las tareas/' : '';
+
+// --- Grupo, codigo y parametros ---
+local_chatbot_verificar(m0::group_from_names(['Prueba']) === m0::PRUEBA && m0::group_from_names(['CONTROL']) === m0::CONTROL
+    && m0::group_from_names(['Grupo de control', 'Otro']) === m0::CONTROL, 'el grupo sale del nombre del grupo de Moodle');
+local_chatbot_verificar(m0::group_from_names(['Prueba', 'Control']) === null && m0::group_from_names([]) === null
+    && m0::group_from_names(['Tutores']) === null, 'en los dos grupos o en ninguno, la persona no tiene grupo válido');
+$codigos = [];
+for ($i = 0; $i < 200; $i++) {
+    $codigos[] = m0::new_code();
+}
+local_chatbot_verificar(count(array_filter($codigos, [m0::class, 'valid_code'])) === 200 && count(array_unique($codigos)) > 195,
+    'los códigos seudónimos son válidos y aleatorios');
+local_chatbot_verificar(!array_filter($codigos, static function($c) {
+    return preg_match('/^(P|C)-/', $c);
+}), 'el código no lleva la letra del grupo (valoración ciega, plan D-4)');
+local_chatbot_verificar(m0::valid_parameters('caso_simulado', 'control_y_prueba') && !m0::valid_parameters('otro', 'solo_control'),
+    'modalidad y composición se validan (0.1 §2)');
+local_chatbot_verificar(m0::group_in_composition(m0::CONTROL, 'solo_control') && !m0::group_in_composition(m0::PRUEBA, 'solo_control')
+    && !m0::group_in_composition(m0::CONTROL, 'solo_prueba') && m0::group_in_composition(m0::PRUEBA, 'control_y_prueba'),
+    'cada composición activa solo sus grupos (0.1 §2.2)');
+
+// --- Definicion de las fichas ---
+$fichas = ['perfil prueba' => m0_fichas::perfil(m0::PRUEBA, 'caso_simulado'),
+    'perfil control' => m0_fichas::perfil(m0::CONTROL, 'caso_simulado'), 'ex ante' => m0_fichas::exante()];
+if (class_exists('\local_chatbot\m0_fichas_control')) {
+    $fichas['durante'] = m0_fichas::get(m0_fichas::DURANTE, m0::CONTROL, 'caso_simulado');
+    $fichas['ex post'] = m0_fichas::get(m0_fichas::EXPOST, m0::CONTROL, 'caso_simulado');
+}
+local_chatbot_verificar(count($fichas) === 5, 'están definidas las cuatro fichas del estudio');
+$tipos = [m0_ficha::T_UNA, m0_ficha::T_VARIAS, m0_ficha::T_TEXTO, m0_ficha::T_PARRAFO, m0_ficha::T_DESCRIPCION, m0_ficha::T_NUMERO,
+    m0_ficha::T_FECHA, m0_ficha::T_LISTA, m0_ficha::T_ESCALA, m0_ficha::T_TABLA];
+$prefijos = ['perfil prueba' => 'PF.', 'perfil control' => 'PF.', 'ex ante' => 'EA.', 'durante' => 'DU.', 'ex post' => 'EP.'];
+foreach ($fichas as $nombre => $def) {
+    $ids = [];
+    $cods = [];
+    $mal = [];
+    $vistos = [];
+    foreach ($def as $s) {
+        foreach ($s['campos'] as $c) {
+            $ids[] = $c['id'];
+            $cods[] = strtoupper($c['cod'] ?? '');
+            if (!in_array($c['tipo'], $tipos, true)) {
+                $mal[] = $c['id'] . ' (tipo)';
+            }
+            if (in_array($c['tipo'], [m0_ficha::T_UNA, m0_ficha::T_VARIAS, m0_ficha::T_LISTA, m0_ficha::T_ESCALA], true)
+                    && empty($c['opciones'])) {
+                $mal[] = $c['id'] . ' (sin opciones)';
+            }
+            if (strpos((string) ($c['cod'] ?? ''), $prefijos[$nombre]) !== 0) {
+                $mal[] = $c['id'] . ' (prefijo)';
+            }
+            foreach (['si', 'requerido_si'] as $cond) {
+                if (!empty($c[$cond]) && !in_array($c[$cond]['campo'], $vistos, true)) {
+                    $mal[] = $c['id'] . " ({$cond} apunta a un campo que no está antes)";
+                }
+            }
+            if (!empty($c['filas_de']) && !in_array($c['filas_de'], $vistos, true)) {
+                $mal[] = $c['id'] . ' (filas_de)';
+            }
+            if (!empty($c['otro']) && !isset($c['opciones'][$c['otro']])) {
+                $mal[] = $c['id'] . ' (otro)';
+            }
+            foreach ((array) ($c['excluyentes'] ?? []) as $x) {
+                if (!isset($c['opciones'][$x])) {
+                    $mal[] = $c['id'] . ' (excluyente)';
+                }
+            }
+            $vistos[] = $c['id'];
+        }
+    }
+    local_chatbot_verificar(count($ids) === count(array_unique($ids)) && count($cods) === count(array_unique($cods)),
+        "ficha {$nombre}: ids y códigos de ítem únicos");
+    local_chatbot_verificar($mal === [], "ficha {$nombre}: tipos, opciones, prefijo y condiciones bien formados"
+        . ($mal ? ': ' . implode(', ', array_slice($mal, 0, 6)) : ''));
+    $textos = mb_strtolower(implode(' ', array_map(static function($c) {
+        return $c['label'];
+    }, m0_ficha::fields($def))));
+    local_chatbot_verificar(strpos($textos, 'grupo del piloto') === false && strpos($textos, 'nombre de la persona facilitadora') === false
+        && !preg_match('/\bfirma\b/u', $textos), "ficha {$nombre}: no pregunta el grupo, el nombre ni la firma (0.4 §1.2)");
+}
+$pp = m0_ficha::fields($fichas['perfil prueba']);
+$pc = m0_ficha::fields($fichas['perfil control']);
+local_chatbot_verificar(isset($pp['p12'], $pp['p13']) && !isset($pc['p12']) && !isset($pc['p13']) && !empty($pp['p13']['opcional']),
+    'P12 y P13 solo en el grupo de prueba; P13 opcional (0.4 §3)');
+local_chatbot_verificar($pc['p11_curso']['label'] === 'Último curso implementado'
+    && strpos($pp['p11_curso']['label'], 'Módulo 2') !== false
+    && m0_ficha::fields(m0_fichas::perfil(m0::CONTROL, 'cursos_en_ejecucion'))['p11_curso']['label'] === 'El curso que ejecuta durante el piloto',
+    'el enunciado de P11 depende del grupo y de la modalidad (0.4 §7)');
+$ea = m0_ficha::fields($fichas['ex ante']);
+local_chatbot_verificar(!empty($ea['a_organismo']['privado']) && $ea['b1']['cod'] === 'EA.B1' && $ea['c1']['cod'] === 'EA.C1'
+    && $ea['d3_v']['verificacion'] === true, 'ex ante: organismo ejecutor privado, códigos del anexo y verificación de D3');
+local_chatbot_verificar(count($fichas['ex ante']) === 6 && count(array_filter(array_keys($ea), static function($id) {
+    return preg_match('/^e[1-7]$/', $id);
+})) === 7, 'ex ante: secciones A a F y las siete preguntas E1 a E7');
+if (isset($fichas['durante'])) {
+    // Precargas que vienen de otra ficha: deben apuntar a campos que existen.
+    $origenes = ['durante' => m0_ficha::fields(m0_fichas::exante()), 'ex post' => m0_ficha::fields($fichas['durante'])];
+    $mal = [];
+    foreach ($origenes as $nombre => $fuente) {
+        foreach (m0_ficha::fields($fichas[$nombre]) as $c) {
+            if (!empty($c['precarga']) && !isset($fuente[$c['precarga']])) {
+                $mal[] = $c['id'] . ' <- ' . $c['precarga'];
+            }
+        }
+    }
+    local_chatbot_verificar($mal === [], 'durante y ex post: cada precarga apunta a un campo de la ficha anterior'
+        . ($mal ? ': ' . implode(', ', $mal) : ''));
+}
+
+// Textos de las opciones: textuales de los anexos (Parte 1), si el envio del cliente esta en docs/.
+$anexos = ['ex ante' => 'K4 Ficha Ex Ante Práctica de Diseño (Parte 1, Anexo 1).docx',
+    'durante' => 'K5 Ficha Durante Registro de la Implementación (Parte 1, Anexo 2).docx',
+    'ex post' => 'K6 Ficha Ex Post Evaluación del Ciclo Formativo (Parte 1, Anexo 3).docx'];
+foreach ($anexos as $nombre => $archivo) {
+    $texto = $k ? local_chatbot_docx_text($k . $archivo) : null;
+    if ($texto === null || !isset($fichas[$nombre])) {
+        echo "  (se omite la comparación textual de la ficha {$nombre}: el envío del cliente no está en docs/)\n";
+        continue;
+    }
+    $distintas = [];
+    foreach (m0_ficha::fields($fichas[$nombre]) as $c) {
+        // La lista de regiones la agrega el formulario (el anexo deja la region en blanco).
+        $listas = [$c['tipo'] === m0_ficha::T_LISTA ? [] : (array) ($c['opciones'] ?? [])];
+        foreach ((array) ($c['columnas'] ?? []) as $col) {
+            $listas[] = (array) ($col['opciones'] ?? []);
+        }
+        foreach ($listas as $opciones) {
+            foreach ($opciones as $op) {
+                // Las escalas llevan «N – etiqueta»; se busca la etiqueta.
+                $op = local_chatbot_norm((string) preg_replace('/^\d\s*[–-]\s*/u', '', (string) $op));
+                if ($op !== '' && mb_strlen($op) > 3 && mb_stripos($texto, $op) === false) {
+                    $distintas[] = $c['id'] . ': «' . mb_substr($op, 0, 50) . '»';
+                }
+            }
+        }
+    }
+    local_chatbot_verificar($distintas === [], "ficha {$nombre}: cada opción es textual del anexo"
+        . ($distintas ? ' (' . count($distintas) . '): ' . implode('; ', array_slice($distintas, 0, 4)) : ''));
+}
+
+// --- Motor de formularios ---
+$def = m0_fichas::exante();
+$d = m0_ficha::clean($def, ['d3' => ['lms', 'sin', 'software'], 'c_motivos' => ['empleo'], 'c_motivos_otro' => 'x',
+    'a_participantes' => '-3', 'a_inicio' => '2026-02-30', 'b1' => '9', 'zzz' => 'no existe']);
+local_chatbot_verificar($d['d3'] === ['sin'] && $d['c_motivos_otro'] === '' && $d['a_participantes'] === '' && $d['a_inicio'] === ''
+    && $d['b1'] === '' && !isset($d['zzz']), 'clean(): ausencia excluyente, «Otro» sin elegir, número, fecha y opción inválidos');
+$faltan = m0_ficha::missing($def, m0_ficha::clean($def, []));
+local_chatbot_verificar(in_array('b1', $faltan, true) && in_array('b1_d', $faltan, true) && !in_array('c1_d', $faltan, true)
+    && !in_array('c2_como', $faltan, true) && !in_array('f3', $faltan, true) && !in_array('d3_obs', $faltan, true),
+    'missing(): obligatorias, condicionales ocultas y opcionales');
+$d = m0_ficha::clean($def, ['c1' => '4', 'c2' => 'si', 'c4' => 'no', 'd3' => ['audiovisual'], 'c_motivos' => ['otro']]);
+$faltan = m0_ficha::missing($def, $d);
+local_chatbot_verificar(in_array('c1_d', $faltan, true) && in_array('c2_como', $faltan, true) && in_array('c2_evid', $faltan, true)
+    && !in_array('c4_d', $faltan, true) && !in_array('d3_v', $faltan, true) && in_array('c_motivos_otro', $faltan, true),
+    'missing(): descripción exigida por la opción, preguntas que se abren y «Otro» sin precisar');
+$d['d3'] = ['lms', 'guias'];
+local_chatbot_verificar(in_array('d3_v', m0_ficha::missing($def, $d), true), 'la descripción de verificación aparece con la '
+    . 'plataforma virtual marcada (0.4 §1.5)');
+$d = m0_ficha::clean($def, ['a_inicio' => '2027-05-01']);
+local_chatbot_verificar(in_array('a_inicio', m0_ficha::missing($def, $d, '2026-12-15'), true)
+    && !in_array('a_inicio', m0_ficha::missing($def, $d), true), 'una fecha posterior al envío se rechaza');
+// Condiciones encadenadas: si la madre se oculta, la hija tambien.
+$cadena = [1 => ['titulo' => 'x', 'campos' => [
+    ['id' => 'a', 'cod' => 'X.a', 'tipo' => m0_ficha::T_UNA, 'label' => 'a', 'opciones' => ['si' => 'Sí', 'no' => 'No']],
+    ['id' => 'b', 'cod' => 'X.b', 'tipo' => m0_ficha::T_UNA, 'label' => 'b', 'opciones' => ['1' => '1', '2' => '2'],
+        'si' => ['campo' => 'a', 'en' => ['si']]],
+    ['id' => 'c', 'cod' => 'X.c', 'tipo' => m0_ficha::T_DESCRIPCION, 'label' => 'c', 'si' => ['campo' => 'b', 'en' => ['2']]],
+    ['id' => 'd', 'cod' => 'X.d', 'tipo' => m0_ficha::T_UNA, 'label' => 'd', 'opciones' => ['r' => 'R', 'n' => 'No recogí'],
+        'opcional' => true],
+    ['id' => 'e', 'cod' => 'X.e', 'tipo' => m0_ficha::T_TEXTO, 'label' => 'e', 'si' => ['campo' => 'd', 'no_en' => ['n']]],
+    ['id' => 't', 'cod' => 'X.t', 'tipo' => m0_ficha::T_TABLA, 'label' => 't', 'agregables' => true, 'max' => 3,
+        'columnas' => [['id' => 'k', 'tipo' => m0_ficha::T_TEXTO, 'label' => 'k']]],
+    ['id' => 'u', 'cod' => 'X.u', 'tipo' => m0_ficha::T_TABLA, 'label' => 'u', 'filas_de' => 't',
+        'columnas' => [['id' => 'n', 'tipo' => m0_ficha::T_TEXTO, 'label' => 'n'],
+            ['id' => 'o', 'tipo' => m0_ficha::T_TEXTO, 'label' => 'o', 'opcional' => true]]],
+]]];
+$d = m0_ficha::clean($cadena, ['a' => 'no', 'b' => '2', 'c' => '', 't' => [['k' => ''], ['k' => '']]]);
+$faltan = m0_ficha::missing($cadena, $d);
+local_chatbot_verificar(!in_array('c', $faltan, true) && !in_array('e', $faltan, true) && in_array('t', $faltan, true),
+    'condición encadenada oculta a la nieta; «no_en» sin respuesta no abre; tabla con filas vacías no cuenta');
+$d = m0_ficha::clean($cadena, ['a' => 'si', 'b' => '2', 'd' => 'r', 't' => [['k' => 'C1'], ['k' => 'C2'], ['k' => 'C3'], ['k' => 'C4']],
+    'u' => [['n' => 'x']]]);
+$faltan = m0_ficha::missing($cadena, $d);
+local_chatbot_verificar(count($d['t']) === 3 && count($d['u']) === 3 && in_array('c', $faltan, true) && in_array('e', $faltan, true)
+    && in_array('u.1.n', $faltan, true) && in_array('u.2.n', $faltan, true) && !in_array('u.0.o', $faltan, true),
+    'tablas: máximo de filas, una fila por fila de origen y columnas obligatorias por fila');
+local_chatbot_verificar(m0_ficha::editable('b1', m0::BORRADOR, []) && m0_ficha::editable('b1', m0::DEVUELTA, ['b1'])
+    && !m0_ficha::editable('c1', m0::DEVUELTA, ['b1']) && !m0_ficha::editable('b1', m0::ENVIADA, [])
+    && !m0_ficha::editable('b1', m0::ACEPTADA, []), 'devuelta: solo se editan los campos señalados (0.4 §1.6)');
+$merge = m0_ficha::merge_returned(['b1' => '1', 'b1_d' => 'vieja', 'c1' => '2'], ['b1' => '3', 'b1_d' => 'nueva', 'c1' => '5'],
+    ['b1_d']);
+local_chatbot_verificar($merge === ['b1' => '1', 'b1_d' => 'nueva', 'c1' => '2'], 'al reenviar solo cambian los campos devueltos');
+local_chatbot_verificar(m0_ficha::origins(['a_plan' => 'Soldadura', 'a_modalidad' => 'presencial'],
+    ['a_plan' => 'Soldadura', 'a_modalidad' => 'hibrida']) === ['a_plan' => 'precarga', 'a_modalidad' => 'persona'],
+    'origen del dato precargado: confirmado o cambiado por la persona');
+local_chatbot_verificar(m0_fichas::exante_preload(['p11_curso' => 'Soldadura', 'p11_participantes' => '20', 'p11_modalidad' => 'combinada'])
+    === ['a_plan' => 'Soldadura', 'a_participantes' => '20', 'a_modalidad' => 'hibrida'], 'precarga de la ex ante desde P11');
+$d = m0_ficha::clean($def, ['a_mismo' => 'si', 'a_organismo' => 'OTEC Secreta', 'a_plan' => 'Soldadura', 'c2' => 'no',
+    'c2_como' => ['prueba']]);
+$items = m0_ficha::items($def, $d, ['a_plan' => 'precarga']);
+$cods = array_column($items, 'item');
+local_chatbot_verificar(!in_array('EA.A.organismo', $cods, true) && !in_array('EA.A.mismo', $cods, true)
+    && !in_array('EA.C2.como', $cods, true) && in_array('EA.B1', $cods, true)
+    && strpos(json_encode($items, JSON_UNESCAPED_UNICODE), 'OTEC Secreta') === false,
+    'el asistente no recibe el organismo ejecutor ni las preguntas ocultas');
+local_chatbot_verificar($items[array_search('EA.A.plan', $cods, true)]['origen'] === 'precarga_confirmada'
+    && m0_ficha::field_of_code($def, 'ea.c1') === 'c1' && m0_ficha::field_of_code($def, 'EA.ZZ') === null,
+    'origen en los ítems y búsqueda del campo por su código');
+
+// --- Textos ---
+$vacios = [];
+$llenos = ['m0institucion' => 'Interfases', 'm0correo' => 'a@b.cl', 'm0correoequipo' => 'e@b.cl', 'm0proveedor' => 'X',
+    'm0region' => 'Chile', 'm0vigente' => '21/12/2026'];
+local_chatbot_verificar(m0_textos::required(m0::CONTROL) === ['estudio', 'ia_estudio']
+    && m0_textos::required(m0::PRUEBA) === ['estudio', 'plataforma'], 'cada grupo acepta el estudio y su texto (3.3 §1)');
+local_chatbot_verificar(strpos(m0_textos::plain('plataforma', $vacios), '[Nombre de la institución responsable]') !== false
+    && strpos(m0_textos::plain('plataforma', $llenos), 'Interfases es responsable') !== false
+    && count(m0_textos::missing_data($vacios)) === count(m0_textos::DATOS) && m0_textos::missing_data($llenos) === [],
+    'los datos institucionales se completan desde los ajustes; si faltan, quedan entre corchetes');
+local_chatbot_verificar(m0_textos::version('plataforma', $vacios) !== m0_textos::version('plataforma', $llenos)
+    && m0_textos::version('ia_estudio', $vacios) === m0_textos::version('ia_estudio', $vacios)
+    && strpos(m0_textos::version('estudio', $vacios), 'v1.0-') === 0,
+    'la versión lleva la huella del texto: si cambia un dato, se pide aceptar de nuevo (3.3 §4)');
+$consent = $envio ? local_chatbot_docx_text($envio . '/3 Complemento del Módulo 0/3.3 Consentimiento Informado de la Plataforma, secciones 4 y 5.docx')
+    : null;
+if ($consent !== null) {
+    $distintas = [];
+    foreach (['plataforma', 'ia_estudio'] as $clave) {
+        $dd = m0_textos::definitions()[$clave];
+        $frases = [$dd['titulo'], $dd['casilla'], $dd['pie']];
+        foreach ($dd['bloques'] as $b) {
+            $frases = array_merge($frases, isset($b['p']) ? [$b['p']] : array_merge([$b['h']], $b['li']));
+        }
+        foreach ($frases as $f) {
+            $f = local_chatbot_norm(m0_textos::fill($f, $vacios, '[v1.0]'));
+            if (mb_strpos($consent, $f) === false) {
+                $distintas[] = $clave . ': «' . mb_substr($f, 0, 60) . '»';
+            }
+        }
+    }
+    local_chatbot_verificar($distintas === [], 'las dos declaraciones son textuales del documento 3.3 (secciones 2 y 3)'
+        . ($distintas ? ': ' . implode('; ', array_slice($distintas, 0, 3)) : ''));
+} else {
+    echo "  (se omite la comparación textual de las declaraciones: el envío del cliente no está en docs/)\n";
+}
+$neutro = mb_strtolower(json_encode([m0_textos_010::PRESENTACION, m0_textos_010::ESTUDIO], JSON_UNESCAPED_UNICODE));
+local_chatbot_verificar(strpos($neutro, 'grupo de prueba') === false && strpos($neutro, 'grupo de control') === false
+    && strpos($neutro, 'intervención') === false, 'presentación y consentimiento del estudio no dicen qué grupo recibe la plataforma');
+$todo = mb_strtolower(json_encode([m0_textos_010::PRESENTACION, m0_textos_010::ESTUDIO, m0_textos_010::CIERRE,
+    m0_textos_010::your_data(m0::CONTROL), m0_textos_010::your_data(m0::PRUEBA),
+    m0_textos_010::instructions('perfil', m0::PRUEBA), m0_textos_010::instructions('ex_ante', m0::CONTROL)], JSON_UNESCAPED_UNICODE));
+local_chatbot_verificar(strpos($todo, 'retroalimentaci') === false && !preg_match('/\b(tú|tu ficha|puedes|debes)\b/u', $todo),
+    'textos en «usted» y con «realimentación» (regla 10 del prompt)');
+local_chatbot_verificar(substr_count(json_encode(m0_textos_010::instructions('ex_ante', m0::CONTROL), JSON_UNESCAPED_UNICODE),
+    'registro de asistencia') === 1, 'la instrucción trae un solo ejemplo, ajeno a las tendencias (0.4 §1.4)');
+local_chatbot_verificar(m0_textos_010::reason('M3', 'EA.C2') === 'La respuesta no es consistente con la respuesta del ítem EA.C2.'
+    && m0_textos_010::reason('M1') === 'La descripción no indica qué se hizo en el curso.'
+    && m0_textos_010::reason('M9') === m0_textos_010::MOTIVOS['M4'], 'motivos textuales del catálogo de la tarea 1');
+
+// --- Aceptaciones ---
+local_chatbot_verificar(m0_consent::is_current((object) ['estado' => 'aceptada', 'version' => 'v1.0-abc'], 'v1.0-abc')
+    && !m0_consent::is_current((object) ['estado' => 'retirada', 'version' => 'v1.0-abc'], 'v1.0-abc')
+    && !m0_consent::is_current((object) ['estado' => 'aceptada', 'version' => 'v1.0-abc'], 'v1.0-def')
+    && !m0_consent::is_current(null, 'v1.0-abc'), 'vigente: aceptada, no retirada y de la versión actual');
+
+// --- Cola ---
+local_chatbot_verificar(m0_cola::key('envio_ficha', 5, 1, 'perfil', 9, 0) === m0_cola::key('envio_ficha', 5, 1, 'perfil', 9, 0)
+    && m0_cola::key('envio_ficha', 5, 1, 'perfil', 9, 0) !== m0_cola::key('envio_ficha', 5, 1, 'perfil', 9, 1)
+    && strlen(m0_cola::key('a', 1, 1, '', 0, 0)) === 40, 'idempotencia: el mismo evento da la misma clave; un reenvío, otra');
+local_chatbot_verificar(m0_cola::enabled(1, 'piloto_activo', 'caso_simulado', 'control_y_prueba', 'perfil')
+    && m0_cola::enabled(6, 'piloto_activo', 'caso_simulado', 'control_y_prueba')
+    && !m0_cola::enabled(5, 'piloto_activo', 'cursos_en_ejecucion', 'control_y_prueba')
+    && !m0_cola::enabled(3, 'piloto_activo', 'caso_simulado', 'solo_control')
+    && !m0_cola::enabled(1, 'piloto_activo', 'cursos_en_ejecucion', 'solo_prueba', 'durante')
+    && m0_cola::enabled(2, 'piloto_activo', 'cursos_en_ejecucion', 'solo_prueba', 'ex_ante')
+    && !m0_cola::enabled(1, 'produccion', 'caso_simulado', 'control_y_prueba') && m0_cola::enabled(3, 'produccion', '', '')
+    && !m0_cola::enabled(7, 'piloto_activo', 'caso_simulado', 'control_y_prueba')
+    && m0_cola::enabled(7, 'piloto_activo', 'caso_simulado', 'control_y_prueba', '', true),
+    'tareas habilitadas según estado, modalidad y composición (prompt maestro)');
+$piloto = (object) ['estado' => 'piloto_activo', 'codigo' => 'P-2026-01', 'modalidad' => 'caso_simulado',
+    'composicion' => 'control_y_prueba'];
+$paquete = json_decode(m0_cola::package($piloto, 1, 'ex_ante', 'M0-ABC234', ['ficha' => 'ex_ante', 'items' => $items]), true);
+local_chatbot_verificar($paquete['codigo_persona'] === 'M0-ABC234' && $paquete['parametros']['codigo_piloto'] === 'P-2026-01'
+    && $paquete['versiones']['conocimiento'] === m0_cola::VERSION_CONOCIMIENTO && !isset($paquete['grupo'])
+    && strpos(json_encode($paquete), 'control') === strpos(json_encode($paquete), 'control_y_prueba'),
+    'paquete de entrada: parámetros, código y material, sin el grupo de la persona');
+local_chatbot_verificar(m0_cola::parse("```json\n{\"a\": 1}\n```") === ['a' => 1] && m0_cola::parse('sin json') === null,
+    'lee el JSON aunque venga entre cercas de código');
+$cab = ['tarea' => '1', 'subtipo' => 'ex_ante', 'version_prompt' => 'M0-PM 1.0', 'codigo_persona' => 'M0-ABC234',
+    'estado_registro' => 'ok', 'alertas' => [], 'observaciones_entrada' => ''];
+local_chatbot_verificar(m0_cola::header_error($cab, 1, 'M0-ABC234') === null && m0_cola::header_error($cab, 2, 'M0-ABC234') !== null
+    && m0_cola::header_error($cab, 1, 'M0-OTRO22') !== null
+    && m0_cola::header_error(['estado_registro' => 'error', 'error' => ['codigo' => 'x']] + $cab, 1, 'M0-ABC234') !== null
+    && m0_cola::header_error(['estado_registro' => 'error', 'error' => ['codigo' => 'entrada_incompleta']] + $cab, 1, 'M0-ABC234') === null,
+    'encabezado común: tarea, código, estado y códigos de error del prompt');
+$def = m0_fichas::exante();
+$datos = m0_ficha::clean($def, ['c2' => 'no', 'b1' => '1', 'b1_d' => 'sí']);
+$ok = m0_cola::validate_t1($cab + ['ficha' => 'ex_ante', 'resultado' => 'aceptada', 'campos_devueltos' => []], 'ex_ante', $def, $datos);
+$dev = m0_cola::validate_t1($cab + ['ficha' => 'ex_ante', 'resultado' => 'devuelta', 'campos_devueltos' => [
+    ['item' => 'EA.B1.d', 'motivo' => 'M1'], ['item' => 'EA.C1', 'motivo' => 'm3', 'item_relacionado' => 'EA.C2']]], 'ex_ante', $def,
+    $datos);
+local_chatbot_verificar(($ok['resultado'] ?? '') === m0::ACEPTADA && ($dev['resultado'] ?? '') === m0::DEVUELTA
+    && array_column($dev['devueltos'], 'id') === ['b1_d', 'c1'] && $dev['devueltos'][1]['motivo'] === 'M3'
+    && $dev['devueltos'][1]['relacionado'] === 'EA.C2', 'tarea 1: aceptada, o devuelta con campos, motivos y el ítem relacionado');
+$malos = [
+    ['ficha' => 'perfil', 'resultado' => 'aceptada', 'campos_devueltos' => []],
+    ['ficha' => 'ex_ante', 'resultado' => 'quizas', 'campos_devueltos' => []],
+    ['ficha' => 'ex_ante', 'resultado' => 'devuelta', 'campos_devueltos' => []],
+    ['ficha' => 'ex_ante', 'resultado' => 'aceptada', 'campos_devueltos' => [['item' => 'EA.B1', 'motivo' => 'M1']]],
+    ['ficha' => 'ex_ante', 'resultado' => 'devuelta', 'campos_devueltos' => [['item' => 'EA.B1', 'motivo' => 'M7']]],
+    ['ficha' => 'ex_ante', 'resultado' => 'devuelta', 'campos_devueltos' => [['item' => 'EA.A.organismo', 'motivo' => 'M4']]],
+    ['ficha' => 'ex_ante', 'resultado' => 'devuelta', 'campos_devueltos' => [['item' => 'EA.C2.como', 'motivo' => 'M4']]],
+];
+$rechazos = 0;
+foreach ($malos as $m) {
+    $rechazos += isset(m0_cola::validate_t1($cab + $m, 'ex_ante', $def, $datos)['error']) ? 1 : 0;
+}
+local_chatbot_verificar($rechazos === count($malos), 'tarea 1: se rechaza otra ficha, un resultado inválido, una devolución sin '
+    . 'campos, una aceptada con campos, un motivo fuera del catálogo y un ítem privado u oculto');
+
+// --- Prompt maestro y regla del proyecto ---
+$prompt = (string) file_get_contents(__DIR__ . '/../m0/prompt_maestro.txt');
+local_chatbot_verificar(strpos($prompt, 'M0-PM 1.0') !== false && strpos($prompt, '#TAREA 1. VERIFICAR UNA FICHA') !== false,
+    'el prompt maestro del rol está en el plugin');
+$original = $envio ? $envio . '/2 Configuración del asistente/2.1 Prompt Maestro Módulo 0 - Instrucciones del rol (0.7).txt' : '';
+if ($original && is_file($original)) {
+    local_chatbot_verificar(str_replace("\r\n", "\n", $prompt) === str_replace("\r\n", "\n", (string) file_get_contents($original)),
+        'el prompt maestro es el del cliente (2.1), sin cambios');
+}
+$codigo = '';
+foreach (glob(__DIR__ . '/../classes/m0*.php') as $f) {
+    $codigo .= file_get_contents($f);
+}
+$codigo .= file_get_contents(__DIR__ . '/../m0.php');
+local_chatbot_verificar(!preg_match('/grade_update|grade_item|gradebook|grade_grades/', $codigo),
+    'el Módulo 0 no escribe en el libro de calificaciones (regla del proyecto y 0.1 §3.3)');
+
+printf("Casos verificados: %d | Fallidos: %d\n", $total, $fallidos);
+if ($fallidos === 0) {
+    echo "Módulo 0 conforme: fichas, motor de formularios, textos, aceptaciones y cola de la tarea 1.\n";
+    exit(0);
+}
+echo "Módulo 0 NO conforme.\n";
+exit(1);

@@ -1,5 +1,26 @@
 # Changelog
 
+## M1-v1.48.0 (2026-12-15)
+
+**Módulo 0 «Calidad de la plataforma», Fase A** (envío de Interfases del 15-12, productos 0.1 a 0.9; plan
+`docs/PLAN_MODULO0.md`). Lo que el piloto necesita para la matrícula de la semana del 21-12:
+
+- Pestaña 1 «Ingreso al estudio»: presentación del estudio, consentimiento informado del estudio, «Uso de IA en el estudio»
+  (control) o «Declaración de la plataforma» (prueba), textuales del documento 3.3, con versión y huella; «Sus datos: cómo
+  gestionarlos» por grupo; ficha de perfil (la del Núcleo, P12 y P13 solo en prueba, P11 según grupo y modalidad).
+- Pestaña 2 «Línea base»: ficha ex ante (Anexo 1, textual), una sección por página, borrador, precarga desde P11 con su origen,
+  confirmación y envío definitivo.
+- Verificación de cada ficha por el asistente (tarea 1 del prompt maestro M0-PM 1.0, textual): aceptada o devuelta solo en los
+  campos señalados, con el motivo del catálogo. Cola con idempotencia, validación del esquema, dos reintentos y aviso a la
+  administración; no se llama al asistente sin aceptación vigente.
+- «Mis consentimientos» en «Privacidad y políticas» del perfil, con retiro por autoservicio.
+- Código seudónimo aleatorio y neutro; el vínculo con la cuenta en una tabla aparte. Fichas durante y ex post (Anexos 2 y 3)
+  ya definidas para la Fase B.
+- `cli/configurar_modulo0.php` (grupos, campos de perfil, piloto, pestañas) y `cli/m0_cola.php`.
+
+Interruptor `modulo0` (apagado por defecto). Seis tablas nuevas, versión `2026121500`. Verificadores `verificar_modulo0.php` y
+`verificar_esquema_m0.php`. Los textos de la pestaña 1 (producto 0.10) son un borrador de TI pendiente de aprobación.
+
 ## M1-v1.47.0 (2026-11-30)
 
 **Núcleo: la experiencia de las páginas, igual que las etapas de los Módulos 2 y 3** (pedido del cliente del 30-11: «la

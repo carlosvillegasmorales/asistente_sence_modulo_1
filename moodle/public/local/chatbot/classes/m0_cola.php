@@ -1,0 +1,482 @@
+<?php
+namespace local_chatbot;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Modulo 0: cola de llamadas al asistente en su rol de evaluacion de la calidad de la plataforma (0.8 §6 y §6.1; plan D-1).
+ *
+ * Toda llamada pasa por aqui: se encola con una clave de idempotencia (evento + persona + tarea + version: un mismo evento no
+ * genera dos registros), se ejecuta con el prompt maestro del rol (m0/prompt_maestro.txt, producto 0.7, textual) y el paquete
+ * de entrada, se valida contra el esquema de su tarea (una salida invalida cuenta como falla), se reintenta dos veces y, si la
+ * falla persiste, queda como error con aviso a la administracion. No se llama al asistente sin la aceptacion vigente de los
+ * textos del grupo de la persona (0.8 §9), ni para una tarea que los parametros del piloto no habilitan.
+ *
+ * La verificacion de una ficha (tarea 1) la ejecuta ademas la propia pagina, porque la persona espera el resultado; el resto
+ * lo procesa la tarea programada m0_cola_task. Lo puro (claves, tareas habilitadas, paquete, validacion) lo ejercita
+ * cli/verificar_modulo0.php.
+ */
+class m0_cola {
+
+    /** @var string Versiones que se registran (nota de envio, seccion 2). */
+    const VERSION_PROMPT = 'M0-PM 1.0';
+    const VERSION_CONOCIMIENTO = 'M0-C 1.0';
+
+    /** @var string Estados de una llamada. */
+    const PENDIENTE = 'pendiente';
+    const PROCESANDO = 'procesando';
+    const OK = 'ok';
+    const ERROR = 'error';
+
+    /** @var int Intentos por llamada: el primero y dos reintentos (0.8 §6.1). */
+    const INTENTOS = 3;
+
+    /** @var int Segundos maximos de una llamada al modelo. */
+    const MAX_SEGUNDOS = 150;
+
+    /** @var float Temperatura minima, para que la valoracion sea estable (0.8 §13). */
+    const TEMPERATURA = 0.0;
+
+    /** @var int[] Tareas que este plugin ya ejecuta; las demas esperan en la cola hasta que se construyan. */
+    const IMPLEMENTADAS = [1];
+
+    /** @var string[] Motivos del catalogo de la tarea 1. */
+    const MOTIVOS = ['M1', 'M2', 'M3', 'M4'];
+
+    /**
+     * Clave de idempotencia de una llamada. Funcion pura.
+     *
+     * @param string $evento
+     * @param int $partid
+     * @param int $tarea
+     * @param string $subtipo
+     * @param int $ref
+     * @param int $ronda Version del envio (sube con cada reenvio de una ficha devuelta).
+     * @return string
+     */
+    public static function key(string $evento, int $partid, int $tarea, string $subtipo, int $ref, int $ronda): string {
+        return sha1(implode('|', [$evento, $partid, $tarea, $subtipo, $ref, $ronda, self::VERSION_PROMPT]));
+    }
+
+    /**
+     * Si una tarea esta habilitada para los parametros del piloto (prompt maestro, «Configuracion y tareas habilitadas»).
+     * Funcion pura.
+     *
+     * @param int $tarea 1 a 7.
+     * @param string $estado m0::PILOTO_ACTIVO o m0::PRODUCCION.
+     * @param string $modalidad
+     * @param string $composicion
+     * @param string $subtipo En la tarea 1, la ficha; en la 2, la ficha valorada.
+     * @param bool $cerrado Si el piloto ya cerro (tarea 7).
+     * @return bool
+     */
+    public static function enabled(int $tarea, string $estado, string $modalidad, string $composicion, string $subtipo = '',
+            bool $cerrado = false): bool {
+        if ($estado === m0::PRODUCCION) {
+            return in_array($tarea, [3, 4], true);
+        }
+        if ($tarea === 7) {
+            return $cerrado;
+        }
+        $porcomposicion = ['solo_control' => [1, 2, 4], 'solo_prueba' => [1, 2, 3, 4], 'control_y_prueba' => [1, 2, 3, 4, 5, 6]];
+        $pormodalidad = ['caso_simulado' => [1, 2, 3, 4, 5, 6], 'cursos_en_ejecucion' => [1, 2, 3, 4]];
+        if (!in_array($tarea, $porcomposicion[$composicion] ?? [], true) || !in_array($tarea, $pormodalidad[$modalidad] ?? [], true)) {
+            return false;
+        }
+        if ($composicion === 'solo_prueba' && $tarea === 1) {
+            return in_array($subtipo, [m0_fichas::PERFIL, m0_fichas::EXANTE], true);
+        }
+        if ($composicion === 'solo_prueba' && $tarea === 2) {
+            return $subtipo === m0_fichas::EXANTE;
+        }
+        return true;
+    }
+
+    /**
+     * Paquete de entrada de una llamada (prompt maestro, «Paquete de entrada»), en JSON. Funcion pura.
+     *
+     * @param \stdClass $piloto
+     * @param int $tarea
+     * @param string $subtipo
+     * @param string $codigo Codigo seudonimo (nunca el nombre, el organismo ejecutor ni el grupo).
+     * @param array $material
+     * @param array $calculados
+     * @param array $contexto
+     * @return string
+     */
+    public static function package(\stdClass $piloto, int $tarea, string $subtipo, string $codigo, array $material,
+            array $calculados = [], array $contexto = []): string {
+        return (string) json_encode([
+            'versiones' => ['conocimiento' => self::VERSION_CONOCIMIENTO],
+            'parametros' => ['estado' => (string) $piloto->estado, 'codigo_piloto' => (string) $piloto->codigo,
+                'modalidad' => (string) $piloto->modalidad, 'composicion' => (string) $piloto->composicion],
+            'tarea' => (string) $tarea,
+            'subtipo' => $subtipo,
+            'codigo_persona' => $codigo,
+            'material' => $material,
+            'datos_calculados' => (object) $calculados,
+            'contexto_tarea' => (object) $contexto,
+        ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    }
+
+    /**
+     * El objeto JSON de la respuesta del modelo (tolera texto o cercas de codigo alrededor). Funcion pura.
+     *
+     * @param string|null $texto
+     * @return array|null
+     */
+    public static function parse(?string $texto): ?array {
+        $texto = trim((string) $texto);
+        $inicio = strpos($texto, '{');
+        $fin = strrpos($texto, '}');
+        if ($inicio === false || $fin === false || $fin < $inicio) {
+            return null;
+        }
+        $json = json_decode(substr($texto, $inicio, $fin - $inicio + 1), true);
+        return is_array($json) ? $json : null;
+    }
+
+    /**
+     * Valida el encabezado comun del registro. Funcion pura.
+     *
+     * @param array $r
+     * @param int $tarea
+     * @param string $codigo
+     * @return string|null Motivo del rechazo o null si es valido.
+     */
+    public static function header_error(array $r, int $tarea, string $codigo): ?string {
+        if ((string) ($r['tarea'] ?? '') !== (string) $tarea) {
+            return 'tarea distinta';
+        }
+        if ((string) ($r['codigo_persona'] ?? '') !== $codigo) {
+            return 'código de persona distinto';
+        }
+        if (!in_array($r['estado_registro'] ?? null, ['ok', 'error'], true)) {
+            return 'estado_registro inválido';
+        }
+        if (isset($r['alertas']) && !is_array($r['alertas'])) {
+            return 'alertas no es una lista';
+        }
+        if (($r['estado_registro'] ?? '') === 'error'
+                && !in_array($r['error']['codigo'] ?? null, ['tarea_no_habilitada', 'entrada_incompleta'], true)) {
+            return 'registro de error sin código válido';
+        }
+        return null;
+    }
+
+    /**
+     * Valida la salida de la tarea 1 (verificar una ficha) contra su esquema y la ficha enviada. Funcion pura.
+     *
+     * @param array $r Registro del modelo (encabezado ya validado, estado_registro ok).
+     * @param string $ficha
+     * @param array $def Definicion de la ficha.
+     * @param array $datos Respuestas enviadas.
+     * @return array ['error' => motivo] o ['resultado' => m0::ACEPTADA|m0::DEVUELTA, 'devueltos' => [['item','id','motivo',
+     *         'relacionado']]].
+     */
+    public static function validate_t1(array $r, string $ficha, array $def, array $datos): array {
+        if ((string) ($r['ficha'] ?? '') !== $ficha) {
+            return ['error' => 'ficha distinta'];
+        }
+        $resultado = (string) ($r['resultado'] ?? '');
+        if (!in_array($resultado, [m0::ACEPTADA, m0::DEVUELTA], true)) {
+            return ['error' => 'resultado inválido'];
+        }
+        $campos = $r['campos_devueltos'] ?? [];
+        if (!is_array($campos)) {
+            return ['error' => 'campos_devueltos no es una lista'];
+        }
+        // Items que la persona ve y que el asistente recibio: no se puede devolver uno oculto o privado.
+        $permitidos = [];
+        foreach (m0_ficha::items($def, $datos) as $it) {
+            $permitidos[strtoupper($it['item'])] = true;
+        }
+        $devueltos = [];
+        foreach ($campos as $c) {
+            $item = trim((string) ($c['item'] ?? ''));
+            $motivo = strtoupper(trim((string) ($c['motivo'] ?? '')));
+            if (!isset($permitidos[strtoupper($item)])) {
+                return ['error' => 'ítem desconocido: ' . $item];
+            }
+            if (!in_array($motivo, self::MOTIVOS, true)) {
+                return ['error' => 'motivo fuera del catálogo: ' . $motivo];
+            }
+            $id = m0_ficha::field_of_code($def, $item);
+            $devueltos[$id] = ['item' => $item, 'id' => $id, 'motivo' => $motivo,
+                'relacionado' => \core_text::substr(trim((string) ($c['item_relacionado'] ?? '')), 0, 40)];
+        }
+        if ($resultado === m0::DEVUELTA && !$devueltos) {
+            return ['error' => 'devuelta sin campos'];
+        }
+        if ($resultado === m0::ACEPTADA && $devueltos) {
+            return ['error' => 'aceptada con campos devueltos'];
+        }
+        return ['resultado' => $resultado, 'devueltos' => array_values($devueltos)];
+    }
+
+    /**
+     * Encola una llamada (si la misma clave ya existe, devuelve esa).
+     *
+     * @param string $evento
+     * @param int $partid
+     * @param int $tarea
+     * @param string $subtipo
+     * @param int $ref
+     * @param int $ronda
+     * @return int id de la llamada.
+     */
+    public static function enqueue(string $evento, int $partid, int $tarea, string $subtipo, int $ref, int $ronda = 0): int {
+        global $DB;
+        $clave = self::key($evento, $partid, $tarea, $subtipo, $ref, $ronda);
+        $id = $DB->get_field('local_chatbot_m0_llamada', 'id', ['clave' => $clave]);
+        if ($id) {
+            return (int) $id;
+        }
+        $ahora = time();
+        try {
+            return (int) $DB->insert_record('local_chatbot_m0_llamada', (object) ['partid' => $partid, 'evento' => $evento,
+                'tarea' => $tarea, 'subtipo' => $subtipo, 'ref' => $ref, 'clave' => $clave, 'estado' => self::PENDIENTE,
+                'intentos' => 0, 'avisado' => 0, 'timecreated' => $ahora, 'timemodified' => $ahora, 'timedone' => 0]);
+        } catch (\dml_write_exception $e) {
+            // Dos pedidos simultaneos del mismo evento: gana el primero (indice unico de la clave).
+            return (int) $DB->get_field('local_chatbot_m0_llamada', 'id', ['clave' => $clave], MUST_EXIST);
+        }
+    }
+
+    /**
+     * Ejecuta una llamada pendiente (con candado: una ejecucion a la vez por llamada).
+     *
+     * @param int $id
+     * @return string Estado de la llamada.
+     */
+    public static function run(int $id): string {
+        global $DB;
+        $candado = \core\lock\lock_config::get_lock_factory('local_chatbot_m0')->get_lock('llamada' . $id, 0);
+        if (!$candado) {
+            return self::PROCESANDO;
+        }
+        try {
+            $ll = $DB->get_record('local_chatbot_m0_llamada', ['id' => $id]);
+            if (!$ll || $ll->estado !== self::PENDIENTE) {
+                return $ll ? (string) $ll->estado : self::ERROR;
+            }
+            if (!in_array((int) $ll->tarea, self::IMPLEMENTADAS, true)) {
+                return self::PENDIENTE;
+            }
+            $DB->update_record('local_chatbot_m0_llamada', (object) ['id' => $id, 'estado' => self::PROCESANDO,
+                'timemodified' => time()]);
+            [$estado, $campos] = self::execute($ll);
+            $DB->update_record('local_chatbot_m0_llamada', (object) (['id' => $id, 'estado' => $estado, 'timemodified' => time(),
+                'timedone' => in_array($estado, [self::OK, self::ERROR], true) ? time() : 0] + $campos));
+            if ($estado === self::ERROR) {
+                self::notify_admin($DB->get_record('local_chatbot_m0_llamada', ['id' => $id]));
+            }
+            return $estado;
+        } finally {
+            $candado->release();
+        }
+    }
+
+    /**
+     * Procesa las llamadas pendientes de las tareas ya construidas (tarea programada). Una llamada que quedo «procesando» mas
+     * de diez minutos (proceso cortado) vuelve a pendiente.
+     *
+     * @param int $max
+     * @return int Llamadas procesadas.
+     */
+    public static function process(int $max = 20): int {
+        global $DB;
+        [$en, $params] = $DB->get_in_or_equal(self::IMPLEMENTADAS, SQL_PARAMS_NAMED);
+        $DB->execute("UPDATE {local_chatbot_m0_llamada} SET estado = :pend WHERE estado = :proc AND timemodified < :limite",
+            ['pend' => self::PENDIENTE, 'proc' => self::PROCESANDO, 'limite' => time() - 600]);
+        $ids = $DB->get_fieldset_select('local_chatbot_m0_llamada', 'id', "estado = :pend AND tarea $en",
+            ['pend' => self::PENDIENTE] + $params, 'id ASC', 0, $max);
+        $n = 0;
+        foreach (array_slice($ids, 0, $max) as $id) {
+            self::run((int) $id);
+            $n++;
+        }
+        return $n;
+    }
+
+    /**
+     * Arma el paquete, llama al modelo (con dos reintentos ante una salida invalida o un fallo del servicio) y aplica el
+     * resultado.
+     *
+     * @param \stdClass $ll
+     * @return array [estado, campos a guardar].
+     */
+    private static function execute(\stdClass $ll): array {
+        global $DB;
+        $part = $DB->get_record('local_chatbot_m0_part', ['id' => $ll->partid]);
+        $userid = $part ? m0::user_of((int) $part->id) : null;
+        $piloto = $part ? $DB->get_record('local_chatbot_m0_piloto', ['id' => $part->pilotoid]) : null;
+        if (!$part || !$userid || !$piloto) {
+            return [self::ERROR, ['errorcod' => 'sin_participante']];
+        }
+        if (!m0_consent::all_current($userid, (string) $part->grupo)) {
+            // Sin aceptacion vigente no se llama al asistente (0.8 §9): no es una falla del servicio, no se avisa.
+            return [self::ERROR, ['errorcod' => 'sin_consentimiento', 'avisado' => 1]];
+        }
+        if (!self::enabled((int) $ll->tarea, (string) $piloto->estado, (string) $piloto->modalidad, (string) $piloto->composicion,
+                (string) $ll->subtipo)) {
+            return [self::ERROR, ['errorcod' => 'tarea_no_habilitada']];
+        }
+        if (!ai\provider_factory::is_configured()) {
+            return [self::PENDIENTE, ['errorcod' => 'sinclave', 'errordet' => 'El proveedor de IA no está configurado.']];
+        }
+        // Tarea 1: verificar una ficha.
+        $envio = $DB->get_record('local_chatbot_m0_envio', ['id' => $ll->ref, 'partid' => $part->id]);
+        if (!$envio) {
+            return [self::ERROR, ['errorcod' => 'sin_envio']];
+        }
+        $envio = m0_envio::decode($envio);
+        $def = m0_fichas::get((string) $envio->ficha, (string) $part->grupo, (string) $piloto->modalidad);
+        $items = m0_ficha::items($def, $envio->data, $envio->origenes);
+        foreach ($items as $i => $it) {
+            $items[$i]['respuesta'] = pseudonymizer::scrub((string) $it['respuesta']);
+        }
+        $paquete = self::package($piloto, 1, (string) $envio->ficha, (string) $part->codigo,
+            ['ficha' => (string) $envio->ficha, 'items' => $items],
+            [], ['nota' => 'Si usas el motivo M3, agrega en el campo «item_relacionado» el código del ítem con que la respuesta '
+                . 'no es consistente.']);
+        $prompt = (string) file_get_contents(__DIR__ . '/../m0/prompt_maestro.txt') . "\n\n━━━━━\n#PAQUETE DE ENTRADA DE ESTA LLAMADA\n━━━━━\n"
+            . $paquete;
+
+        $modelo = (string) ai\provider_factory::get_configured_model();
+        $intentos = (int) $ll->intentos;
+        $ultimo = '';
+        $salida = '';
+        while ($intentos < self::INTENTOS) {
+            $intentos++;
+            \core_php_time_limit::raise(self::MAX_SEGUNDOS + 30);
+            $DB->set_field('local_chatbot_m0_llamada', 'timemodified', time(), ['id' => $ll->id]);
+            $resp = self::generate($prompt, $modelo);
+            if (isset($resp['error'])) {
+                $ultimo = 'servicio: ' . \core_text::substr((string) json_encode($resp['error']), 0, 300);
+                continue;
+            }
+            $salida = (string) gemini_client::extract_text($resp);
+            $r = self::parse($salida);
+            if ($r === null) {
+                $ultimo = 'la salida no es un JSON válido';
+                continue;
+            }
+            $error = self::header_error($r, 1, (string) $part->codigo);
+            if ($error !== null) {
+                $ultimo = $error;
+                continue;
+            }
+            $base = ['intentos' => $intentos, 'salida' => \core_text::substr($salida, 0, 60000), 'modelo' => $modelo,
+                'versionprompt' => \core_text::substr((string) ($r['version_prompt'] ?? self::VERSION_PROMPT), 0, 40),
+                'versionconoc' => self::VERSION_CONOCIMIENTO, 'entrada' => $paquete];
+            if ($r['estado_registro'] === 'error') {
+                // El asistente rechazo la tarea: se registra y se avisa (0.8 §6.1).
+                return [self::ERROR, $base + ['errorcod' => (string) $r['error']['codigo'],
+                    'errordet' => \core_text::substr((string) ($r['error']['detalle'] ?? ''), 0, 1000)]];
+            }
+            $v = self::validate_t1($r, (string) $envio->ficha, $def, $envio->data);
+            if (isset($v['error'])) {
+                $ultimo = $v['error'];
+                continue;
+            }
+            m0_envio::apply_verification($envio, $v['resultado'], $v['devueltos']);
+            if ($v['resultado'] === m0::ACEPTADA) {
+                self::after_acceptance($envio, $part, (int) $userid);
+            }
+            return [self::OK, $base + ['errorcod' => null, 'errordet' => null]];
+        }
+        return [self::ERROR, ['intentos' => $intentos, 'errorcod' => 'salida_invalida', 'errordet' => $ultimo,
+            'salida' => \core_text::substr($salida, 0, 60000), 'modelo' => $modelo, 'entrada' => $paquete]];
+    }
+
+    /**
+     * Efectos de una ficha aceptada (0.8 §6): la de ex ante, durante o ex post encola la valoracion (tarea 2); la ex ante del
+     * grupo de prueba marca «Linea base enviada», condicion de inicio del Modulo 2.
+     *
+     * @param \stdClass $envio
+     * @param \stdClass $part
+     * @param int $userid
+     * @return void
+     */
+    private static function after_acceptance(\stdClass $envio, \stdClass $part, int $userid): void {
+        if (in_array($envio->ficha, [m0_fichas::EXANTE, m0_fichas::DURANTE, m0_fichas::EXPOST], true)) {
+            self::enqueue('ficha_aceptada', (int) $part->id, 2, (string) $envio->ficha, (int) $envio->id, (int) $envio->rondas);
+        }
+        if ($envio->ficha === m0_fichas::EXANTE && $part->grupo === m0::PRUEBA) {
+            m0::set_profile_field($userid, 'lineabase', '1');
+        }
+    }
+
+    /**
+     * Llamada al modelo configurado, con temperatura minima (si el modelo no la acepta, sin ella).
+     *
+     * @param string $prompt
+     * @param string $modelo
+     * @return array Respuesta con forma de Gemini o ['error' => ...].
+     */
+    private static function generate(string $prompt, string $modelo): array {
+        $proveedor = ai\provider_factory::get();
+        $contenido = [['role' => 'user', 'parts' => [['text' => $prompt]]]];
+        $r = $proveedor->generate_content($contenido, self::MAX_SEGUNDOS, 2, $modelo, false, self::TEMPERATURA);
+        if (isset($r['error']) && stripos((string) json_encode($r['error']), 'temperature') !== false) {
+            $r = $proveedor->generate_content($contenido, self::MAX_SEGUNDOS, 2, $modelo, false);
+        }
+        return $r;
+    }
+
+    /**
+     * Aviso a la administracion de una llamada que fallo (una vez por llamada).
+     *
+     * @param \stdClass|false $ll
+     * @return void
+     */
+    private static function notify_admin($ll): void {
+        global $DB;
+        if (!$ll || (int) $ll->avisado === 1) {
+            return;
+        }
+        $DB->set_field('local_chatbot_m0_llamada', 'avisado', 1, ['id' => $ll->id]);
+        $admin = get_admin();
+        if (!$admin) {
+            return;
+        }
+        $texto = "Módulo 0: una llamada al asistente falló.\n\nLlamada: {$ll->id}\nEvento: {$ll->evento}\nTarea: {$ll->tarea} "
+            . "({$ll->subtipo})\nIntentos: {$ll->intentos}\nError: {$ll->errorcod}\nDetalle: {$ll->errordet}\n\n"
+            . "Para reintentar: php local/chatbot/cli/m0_cola.php --reintentar={$ll->id}";
+        try {
+            email_to_user($admin, \core_user::get_noreply_user(), 'Módulo 0: falla de una llamada al asistente', $texto);
+        } catch (\Throwable $e) {
+            debugging('local_chatbot m0: no se pudo avisar: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
+    }
+
+    /**
+     * Vuelve a poner en cola una llamada con error (la administracion, desde la CLI).
+     *
+     * @param int $id
+     * @return bool
+     */
+    public static function retry(int $id): bool {
+        global $DB;
+        $ll = $DB->get_record('local_chatbot_m0_llamada', ['id' => $id]);
+        if (!$ll || $ll->estado !== self::ERROR) {
+            return false;
+        }
+        $DB->update_record('local_chatbot_m0_llamada', (object) ['id' => $id, 'estado' => self::PENDIENTE, 'intentos' => 0,
+            'avisado' => 0, 'errorcod' => null, 'errordet' => null, 'timemodified' => time()]);
+        return true;
+    }
+
+    /**
+     * Ultima llamada de verificacion de un envio (para la espera de la pagina).
+     *
+     * @param int $envioid
+     * @return \stdClass|null
+     */
+    public static function latest_verification(int $envioid): ?\stdClass {
+        global $DB;
+        $filas = $DB->get_records('local_chatbot_m0_llamada', ['tarea' => 1, 'ref' => $envioid], 'id DESC', '*', 0, 1);
+        return $filas ? reset($filas) : null;
+    }
+}

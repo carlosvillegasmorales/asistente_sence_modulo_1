@@ -10,7 +10,9 @@ que este equipo redactó a partir de ellos.
 toca el libro de calificaciones de Moodle. Si una tarea pide que el
 asistente ponga notas o certifique competencias, es un malentendido del
 alcance — revisar `Documentos Cliente/0. Arquitectura del Módulo 1...docx`
-antes de implementar nada así.
+antes de implementar nada así. El Módulo 0 sí asigna niveles 1 a 3 por tendencia, pero para **evaluar la plataforma**:
+van a un registro propio, fuera del libro de calificaciones, no los ven la persona ni el equipo y no se usan para decidir
+nada sobre ella (Arquitectura del Módulo 0, §3.3 y §11.3). Eso no relaja la regla.
 
 ## Un solo repositorio
 
@@ -30,6 +32,8 @@ Para responder sobre un módulo **sin haber abierto su código**, leer primero s
 - `.claude/rules/modulo3.md` — Módulo 3: ficha de implementación, calidad (Fases 2 y 3), evaluación ex post (Fase 4),
   documentos de continuidad y reflexión, producción de materiales, botones del curso, tablero.
 - `.claude/rules/nucleo.md` — nuevo Módulo 1 «Núcleo» (rama `modulo1-nucleo`): pestañas, fases 1 a 6, quiz, tablero.
+- `.claude/rules/modulo0.md` — Módulo 0 «Calidad de la plataforma» (rama `modulo0`): estudio comparado, fichas del estudio,
+  consentimientos versionados, cola de llamadas al asistente (cuarto rol, sin conversación). Plan en `docs/PLAN_MODULO0.md`.
 - `.claude/rules/requisitos.md` — cómo se regeneran el SPEC, la matriz y el manual.
 
 Compartidos: `classes/material_ui.php` (Módulos 2 y 3: un cambio afecta a los dos), `classes/informe_ficha_pdf.php`

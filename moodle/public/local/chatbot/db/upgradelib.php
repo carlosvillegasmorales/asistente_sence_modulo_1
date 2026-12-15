@@ -304,3 +304,141 @@ function local_chatbot_nucleo_tablas(): array {
 
     return $tablas;
 }
+
+/**
+ * Tablas del Modulo 0 «Calidad de la plataforma» (plan: docs/PLAN_MODULO0.md; Especificacion TI 0.8, seccion 12), version
+ * 2026121500. Mismo patron que las del Nucleo: db/upgrade.php las crea si no existen e install.xml trae las mismas
+ * (cli/verificar_esquema_m0.php lo comprueba). Las valoraciones no van al libro de calificaciones de Moodle (0.1 §3.3).
+ *
+ * @return xmldb_table[]
+ */
+function local_chatbot_m0_tablas(): array {
+    $tablas = [];
+
+    // Pilotos y sus parametros (0.1 §2): fijos mientras el piloto esta activo.
+    $t = new xmldb_table('local_chatbot_m0_piloto');
+    $t->setComment('Modulo 0: pilotos del estudio y sus parametros (0.1 seccion 2)');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL)->setComment('Curso del Modulo 0');
+    $t->add_field('codigo', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL)->setComment('Codigo del piloto');
+    $t->add_field('objetivo', XMLDB_TYPE_TEXT)->setComment('Objetivo declarado: orienta el informe de cierre');
+    $t->add_field('estado', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'piloto_activo')
+        ->setComment('piloto_activo o produccion');
+    $t->add_field('modalidad', XMLDB_TYPE_CHAR, '30', null, XMLDB_NOTNULL, null, 'caso_simulado')
+        ->setComment('caso_simulado o cursos_en_ejecucion');
+    $t->add_field('composicion', XMLDB_TYPE_CHAR, '30', null, XMLDB_NOTNULL, null, 'control_y_prueba')
+        ->setComment('control_y_prueba, solo_control o solo_prueba');
+    $t->add_field('tamano', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '30')
+        ->setComment('Tamano de referencia por grupo: bajo ese numero la comparacion es referencial');
+    $t->add_field('timeopen', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timeclose', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0')->setComment('0 mientras esta abierto');
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('codigo', XMLDB_INDEX_UNIQUE, ['codigo']);
+    $t->add_index('courseid', XMLDB_INDEX_NOTUNIQUE, ['courseid']);
+    $tablas[] = $t;
+
+    // Participantes: codigo seudonimo aleatorio, grupo y cuenta de prueba. Sin la cuenta: el vinculo va aparte (0.8 §4).
+    $t = new xmldb_table('local_chatbot_m0_part');
+    $t->setComment('Modulo 0: participantes del piloto con su codigo seudonimo; el vinculo con la cuenta va en m0_vinculo');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('pilotoid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('codigo', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL)->setComment('Codigo seudonimo aleatorio y neutro');
+    $t->add_field('grupo', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL)->setComment('prueba o control (grupo de Moodle)');
+    $t->add_field('prueba', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0')
+        ->setComment('Cuenta de prueba: excluida de la vista 4, las exportaciones y el analisis');
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('codigo', XMLDB_INDEX_UNIQUE, ['codigo']);
+    $t->add_index('pilotoid', XMLDB_INDEX_NOTUNIQUE, ['pilotoid']);
+    $tablas[] = $t;
+
+    // Vinculo codigo <-> cuenta, con acceso restringido: la anonimizacion lo borra (0.8 §10).
+    $t = new xmldb_table('local_chatbot_m0_vinculo');
+    $t->setComment('Modulo 0: vinculo entre el codigo seudonimo y la cuenta; se borra al anonimizar el piloto');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('partid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('partid', XMLDB_INDEX_UNIQUE, ['partid']);
+    $t->add_index('userid', XMLDB_INDEX_NOTUNIQUE, ['userid']);
+    $tablas[] = $t;
+
+    // Aceptaciones versionadas: cada aceptacion y cada retiro es una fila (constancia sin contenido, 3.3 §4.1).
+    $t = new xmldb_table('local_chatbot_m0_acepta');
+    $t->setComment('Modulo 0: aceptaciones y retiros de los textos, por persona, texto y version');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL)->setComment('Curso donde se acepto');
+    $t->add_field('texto', XMLDB_TYPE_CHAR, '30', null, XMLDB_NOTNULL)->setComment('estudio, ia_estudio o plataforma');
+    $t->add_field('version', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL)->setComment('Version declarada y huella del texto');
+    $t->add_field('estado', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'aceptada')->setComment('aceptada o retirada');
+    $t->add_field('modulo', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'm0')->setComment('Modulo de origen');
+    $t->add_field('timeaccepted', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timewithdrawn', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('userid_texto', XMLDB_INDEX_NOTUNIQUE, ['userid', 'texto']);
+    $tablas[] = $t;
+
+    // Envios de las fichas (0.8 §12, «Envio de ficha»): uno por participante y ficha.
+    $t = new xmldb_table('local_chatbot_m0_envio');
+    $t->setComment('Modulo 0: envios de las fichas del estudio (perfil, ex ante, durante y ex post) con su origen y devoluciones');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('partid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('ficha', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL)->setComment('perfil, ex_ante, durante o ex_post');
+    $t->add_field('versionform', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL)->setComment('Version del formulario');
+    $t->add_field('modalidad', XMLDB_TYPE_CHAR, '30', null, XMLDB_NOTNULL)->setComment('Modalidad del piloto al responder');
+    $t->add_field('datos', XMLDB_TYPE_TEXT)->setComment('Respuestas por item, en JSON (en el perfil, la version del ingreso)');
+    $t->add_field('origen', XMLDB_TYPE_TEXT)->setComment('Origen de los datos precargados (precarga o persona), en JSON');
+    $t->add_field('actualizaciones', XMLDB_TYPE_TEXT)->setComment('Perfil: actualizaciones fechadas despues del ingreso, en JSON');
+    $t->add_field('estado', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'borrador')
+        ->setComment('borrador, enviada, devuelta o aceptada');
+    $t->add_field('devueltos', XMLDB_TYPE_TEXT)->setComment('Campos devueltos por la verificacion con su motivo, en JSON');
+    $t->add_field('rondas', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0')->setComment('Reenvios tras una devolucion');
+    $t->add_field('timedraft', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timesubmitted', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timeaccepted', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('partid_ficha', XMLDB_INDEX_UNIQUE, ['partid', 'ficha']);
+    $tablas[] = $t;
+
+    // Cola de llamadas al asistente y registro de errores (0.8 §6.1 y §12, «Error»).
+    $t = new xmldb_table('local_chatbot_m0_llamada');
+    $t->setComment('Modulo 0: cola de llamadas al asistente, con su salida, sus reintentos y sus errores');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('partid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('evento', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL);
+    $t->add_field('tarea', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL)->setComment('Tarea del prompt maestro, 1 a 7');
+    $t->add_field('subtipo', XMLDB_TYPE_CHAR, '30')->setComment('Ficha, entrega o subtipo de la tarea');
+    $t->add_field('ref', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0')->setComment('Envio u objeto que se procesa');
+    $t->add_field('clave', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL)
+        ->setComment('Idempotencia: evento, persona, tarea y version (sha1)');
+    $t->add_field('estado', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'pendiente')
+        ->setComment('pendiente, procesando, ok o error');
+    $t->add_field('intentos', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('entrada', XMLDB_TYPE_TEXT)->setComment('Paquete de entrada enviado (seudonimizado)');
+    $t->add_field('salida', XMLDB_TYPE_TEXT)->setComment('Registro devuelto por el asistente');
+    $t->add_field('errorcod', XMLDB_TYPE_CHAR, '40');
+    $t->add_field('errordet', XMLDB_TYPE_TEXT);
+    $t->add_field('modelo', XMLDB_TYPE_CHAR, '100');
+    $t->add_field('versionprompt', XMLDB_TYPE_CHAR, '40');
+    $t->add_field('versionconoc', XMLDB_TYPE_CHAR, '40');
+    $t->add_field('avisado', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0')->setComment('Aviso a la administracion');
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('timedone', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('clave', XMLDB_INDEX_UNIQUE, ['clave']);
+    $t->add_index('estado_tarea', XMLDB_INDEX_NOTUNIQUE, ['estado', 'tarea']);
+    $t->add_index('partid', XMLDB_INDEX_NOTUNIQUE, ['partid']);
+    $tablas[] = $t;
+
+    return $tablas;
+}

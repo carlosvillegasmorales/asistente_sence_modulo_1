@@ -96,6 +96,37 @@ function local_chatbot_extend_navigation(global_navigation $navigation): void {
 }
 
 /**
+ * Modulo 0: enlace «Mis consentimientos» en «Privacidad y politicas» del perfil (3.3 §4: la persona ve y retira sus
+ * aceptaciones por autoservicio). Solo para la propia persona y solo si alguna vez acepto un texto del Modulo 0.
+ *
+ * @param \core_user\output\myprofile\tree $tree
+ * @param stdClass $user
+ * @param bool $iscurrentuser
+ * @param stdClass|null $course
+ * @return void
+ */
+function local_chatbot_myprofile_navigation(\core_user\output\myprofile\tree $tree, $user, $iscurrentuser, $course): void {
+    global $DB;
+    if (!$iscurrentuser || !\local_chatbot\ux::on('modulo0')) {
+        return;
+    }
+    try {
+        if (!$DB->record_exists('local_chatbot_m0_acepta', ['userid' => $user->id])) {
+            return;
+        }
+    } catch (\dml_exception $e) {
+        return;
+    }
+    $categorias = $tree->__get('categories');
+    if (!array_key_exists('privacyandpolicies', $categorias)) {
+        $tree->add_category(new \core_user\output\myprofile\category('privacyandpolicies', get_string('privacyandpolicies', 'admin'),
+            'contact'));
+    }
+    $tree->add_node(new \core_user\output\myprofile\node('privacyandpolicies', 'local_chatbot_m0_consentimientos',
+        get_string('m0_misconsentimientos', 'local_chatbot'), null, new moodle_url('/local/chatbot/m0_consentimientos.php')));
+}
+
+/**
  * Callback estandar de Moodle para insertar HTML despues de la region principal.
  * Moodle invoca esta funcion en cada pagina via get_plugins_with_function('standard_after_main_region_html').
  *
