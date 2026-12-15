@@ -37,6 +37,13 @@ class m0_cola {
     /** @var float Temperatura minima, para que la valoracion sea estable (0.8 §13). */
     const TEMPERATURA = 0.0;
 
+    /**
+     * @var array Nivel de pensamiento del modelo por tarea (solo Gemini 3; las demas tareas usan el del modelo). Medido el
+     * 15-12-2026 en el VPS propio con la misma ficha ex ante: sin fijarlo, 27 a 123 s (hasta 19.000 tokens de pensamiento:
+     * dos intentos agotaron los 150 s); «medium», 24 a 31 s con el mismo resultado; «low», 3 s pero una salida sin campos.
+     */
+    const PENSAMIENTO = [1 => 'medium'];
+
     /** @var int[] Tareas que este plugin ya ejecuta; las demas esperan en la cola hasta que se construyan. */
     const IMPLEMENTADAS = [1];
 
@@ -459,7 +466,7 @@ class m0_cola {
             $intentos++;
             \core_php_time_limit::raise(self::MAX_SEGUNDOS + 30);
             $DB->set_field('local_chatbot_m0_llamada', 'timemodified', time(), ['id' => $ll->id]);
-            $resp = self::generate($prompt, $modelo);
+            $resp = self::generate($prompt, $modelo, self::PENSAMIENTO[1] ?? null);
             if (isset($resp['error'])) {
                 $ultimo = 'servicio: ' . \core_text::substr((string) json_encode($resp['error']), 0, 300);
                 continue;
@@ -517,18 +524,27 @@ class m0_cola {
     }
 
     /**
-     * Llamada al modelo configurado, con temperatura minima (si el modelo no la acepta, sin ella).
+     * Llamada al modelo configurado, con temperatura minima y el nivel de pensamiento de la tarea (si el modelo no acepta
+     * alguno de los dos, sin el).
      *
      * @param string $prompt
      * @param string $modelo
+     * @param string|null $pensamiento Nivel de pensamiento (PENSAMIENTO); null deja el del modelo.
      * @return array Respuesta con forma de Gemini o ['error' => ...].
      */
-    private static function generate(string $prompt, string $modelo): array {
+    private static function generate(string $prompt, string $modelo, ?string $pensamiento = null): array {
         $proveedor = ai\provider_factory::get();
         $contenido = [['role' => 'user', 'parts' => [['text' => $prompt]]]];
-        $r = $proveedor->generate_content($contenido, self::MAX_SEGUNDOS, 2, $modelo, false, self::TEMPERATURA);
+        // El nivel de pensamiento solo lo entiende Gemini 3: a otro proveedor no se le pasa.
+        $pensamiento = $proveedor instanceof ai\gemini_provider ? $pensamiento : null;
+        $r = $proveedor->generate_content($contenido, self::MAX_SEGUNDOS, 2, $modelo, false, self::TEMPERATURA, $pensamiento);
+        if ($pensamiento !== null && isset($r['error']) && stripos((string) json_encode($r['error']), 'thinking') !== false) {
+            // Un modelo sin niveles de pensamiento (Gemini 2.5) rechaza el parametro: se repite sin el.
+            $pensamiento = null;
+            $r = $proveedor->generate_content($contenido, self::MAX_SEGUNDOS, 2, $modelo, false, self::TEMPERATURA);
+        }
         if (isset($r['error']) && stripos((string) json_encode($r['error']), 'temperature') !== false) {
-            $r = $proveedor->generate_content($contenido, self::MAX_SEGUNDOS, 2, $modelo, false);
+            $r = $proveedor->generate_content($contenido, self::MAX_SEGUNDOS, 2, $modelo, false, null, $pensamiento);
         }
         return $r;
     }

@@ -450,6 +450,10 @@ foreach ($kdocx as $clave => $rel) {
         . ($faltan ? ' (' . count($faltan) . '): «' . implode('»; «', array_slice($faltan, 0, 3)) . '»' : ''));
 }
 
+// Nivel de pensamiento: solo valores que Gemini 3 acepta, y fijado para la tarea 1 (sin fijarlo, un intento agoto los 150 s).
+local_chatbot_verificar(isset(m0_cola::PENSAMIENTO[1]) && array_diff(m0_cola::PENSAMIENTO, ['minimal', 'low', 'medium', 'high']) === [],
+    'tarea 1: nivel de pensamiento fijado y válido para Gemini 3');
+
 // --- Borrado de las cuentas de prueba (0.6 §2.3) ---
 $plan = m0::test_purge_plan([
     ['partid' => 1, 'prueba' => 1, 'userid' => 10, 'marcada' => true],

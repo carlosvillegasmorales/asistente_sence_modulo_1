@@ -1,5 +1,14 @@
 # Changelog
 
+## M1-v1.48.2 (2026-12-15)
+
+**Módulo 0: la verificación de las fichas deja de agotar el tiempo.** En la prueba con el modelo real (VPS propio, ficha ex ante
+del grupo de control) los dos primeros intentos se cortaron a los 150 s y la persona habría esperado unos 7 minutos. La demora era
+el pensamiento interno del modelo, que variaba entre 4.000 y 19.000 tokens (27 a 123 s) con la misma ficha. La tarea 1 fija ahora
+el nivel de pensamiento «medium» (`m0_cola::PENSAMIENTO`): 24 a 31 s, con la misma devolución. `gemini_client` y
+`gemini_provider` aceptan el nivel como parámetro opcional; si el modelo no lo admite, la llamada se repite sin él. Los demás
+módulos no cambian.
+
 ## M1-v1.48.1 (2026-12-15)
 
 **Módulo 0: el asistente recibe sus documentos de conocimiento, y se pueden borrar las cuentas de prueba.**
