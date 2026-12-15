@@ -9,8 +9,9 @@ Es el proyecto completo en un solo repositorio, sin historial previo. El plugin 
 ## Qué leer primero
 
 1. **`README.md`**: instalación del entorno local, hook anti-secretos y reglas de credenciales.
-2. **`CLAUDE.md`**: arquitectura del plugin, la regla que nunca se relaja (el asistente no califica ni certifica),
-   trampas conocidas de Moodle y cómo se despliega.
+2. **`CLAUDE.md`**: la regla que nunca se relaja (el asistente no califica ni certifica), trampas conocidas de Moodle
+   y el índice del detalle por módulo, que está en `.claude/rules/` (arquitectura de cada módulo) y en
+   `.claude/skills/` (despliegue en los dos VPS, revisión de seguridad y revisión visual).
 3. **`docs/ESTADO_TRABAJO.md`**: qué se hizo, qué está pendiente y qué depende del cliente.
 4. **`docs/Spec_Asistente_IA_para_IDE.md`**: los 111 requisitos con su estado. Se regenera desde
    `tools/matriz/datos_v5.py`; no se edita a mano.
