@@ -1,5 +1,24 @@
 # Changelog
 
+## M1-v1.48.1 (2026-12-15)
+
+**Módulo 0: el asistente recibe sus documentos de conocimiento, y se pueden borrar las cuentas de prueba.**
+
+- La verificación de las fichas (tarea 1) iba solo con el prompt maestro y el paquete: faltaban los documentos de conocimiento
+  que el prompt declara obligatorios (nota de envío §2; Especificación TI 0.8 §13). Ahora cada llamada lleva K1 a K6 (escala y
+  rúbrica 0.2, matriz 0.3, escenario 0.5 y Anexos 1 a 3), y K7 y K8 se reservan para la tarea 7. Van en `m0/conocimiento/`,
+  generados sin editar desde el Word del cliente con `tools/modulo0/conocimiento_m0.py`. El orden del prompt (maestro,
+  conocimiento, paquete) deja fijo el comienzo para que el proveedor lo reutilice en caché. Sin un documento, la llamada queda
+  como error `sin_conocimiento` con aviso a la administración.
+- `cli/m0_borrar_prueba.php --curso=ID [--ejecutar]` (Protocolo 0.6 §2.3: «los registros de las cuentas de prueba se eliminan
+  antes de abrir»). Sin `--ejecutar` solo cuenta. Borra llamadas, envíos, aceptaciones del curso, vínculo y participante de las
+  cuentas marcadas hoy como «Cuenta de prueba», y les desmarca «Línea base enviada». No toca cuentas, matrículas ni grupos.
+- La marca «Cuenta de prueba» del participante sigue a la del perfil también después del primer ingreso.
+
+Verificador: 14 casos nuevos (76): documentos por tarea, huella del conjunto (un documento cambiado exige subir
+`VERSION_CONOCIMIENTO`), orden del prompt, cada párrafo del Word presente sin cambios y el plan de borrado. Sin cambios en la
+base: versión `2026121501`.
+
 ## M1-v1.48.0 (2026-12-15)
 
 **Módulo 0 «Calidad de la plataforma», Fase A** (envío de Interfases del 15-12, productos 0.1 a 0.9; plan

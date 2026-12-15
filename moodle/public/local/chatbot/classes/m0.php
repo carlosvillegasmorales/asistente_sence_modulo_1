@@ -181,6 +181,12 @@ class m0 {
                 $DB->set_field('local_chatbot_m0_part', 'grupo', $grupo, ['id' => $fila->id]);
                 $fila->grupo = $grupo;
             }
+            $prueba = self::test_account($userid) ? 1 : 0;
+            if ((int) $fila->prueba !== $prueba) {
+                // «Cuenta de prueba» lo marca la administracion, tambien despues del primer ingreso.
+                $DB->set_field('local_chatbot_m0_part', 'prueba', $prueba, ['id' => $fila->id]);
+                $fila->prueba = $prueba;
+            }
             $fila->userid = $userid;
             return $fila;
         }
@@ -274,5 +280,84 @@ class m0 {
      */
     public static function baseline_sent(int $userid): bool {
         return self::profile_field($userid, 'lineabase') === '1';
+    }
+
+    /**
+     * Que participantes del piloto se borran al limpiar las cuentas de prueba (0.6 §2.3: «los registros de las cuentas de
+     * prueba se eliminan antes de abrir»). Funcion pura.
+     *
+     * Manda la marca actual «Cuenta de prueba» de la cuenta, no la que se copio al participante al crearlo: un registro se
+     * borra solo si su cuenta sigue marcada. Un participante copiado como prueba cuya cuenta ya no lo esta, o sin vinculo
+     * con una cuenta (anonimizado), no se toca: queda para revisar.
+     *
+     * @param array $filas Cada una: ['partid' => int, 'prueba' => 0|1 (copiado), 'userid' => int|null, 'marcada' => bool]
+     * @return array ['borrar' => partid[], 'revisar' => partid[]]
+     */
+    public static function test_purge_plan(array $filas): array {
+        $plan = ['borrar' => [], 'revisar' => []];
+        foreach ($filas as $f) {
+            $partid = (int) $f['partid'];
+            if (!empty($f['userid']) && !empty($f['marcada'])) {
+                $plan['borrar'][] = $partid;
+            } else if ((int) ($f['prueba'] ?? 0) === 1) {
+                $plan['revisar'][] = $partid;
+            }
+        }
+        return $plan;
+    }
+
+    /**
+     * Borra los registros del Modulo 0 de las cuentas marcadas como «Cuenta de prueba» en un piloto: llamadas, envios,
+     * aceptaciones hechas en el curso del piloto, vinculo y participante, y la marca «Linea base enviada» (para repetir la
+     * prueba desde cero). No toca las cuentas, su matricula, sus grupos ni a nadie que no este marcado.
+     *
+     * @param \stdClass $piloto
+     * @param bool $ejecutar Sin esto solo cuenta lo que borraria.
+     * @return array Conteos: participantes, llamadas, envios, aceptaciones, revisar, y codigos.
+     */
+    public static function purge_test_accounts(\stdClass $piloto, bool $ejecutar): array {
+        global $DB;
+        $filas = [];
+        $usuarios = [];
+        $codigos = [];
+        $sql = 'SELECT p.id, p.codigo, p.prueba, v.userid FROM {local_chatbot_m0_part} p
+             LEFT JOIN {local_chatbot_m0_vinculo} v ON v.partid = p.id WHERE p.pilotoid = :piloto';
+        foreach ($DB->get_records_sql($sql, ['piloto' => $piloto->id]) as $p) {
+            $userid = $p->userid ? (int) $p->userid : null;
+            $filas[] = ['partid' => (int) $p->id, 'prueba' => (int) $p->prueba, 'userid' => $userid,
+                'marcada' => $userid !== null && self::test_account($userid)];
+            $usuarios[(int) $p->id] = $userid;
+            $codigos[(int) $p->id] = (string) $p->codigo;
+        }
+        $plan = self::test_purge_plan($filas);
+        $borrar = $plan['borrar'];
+        $userids = array_values(array_unique(array_map(fn($id) => $usuarios[$id], $borrar)));
+        $res = ['participantes' => count($borrar), 'llamadas' => 0, 'envios' => 0, 'aceptaciones' => 0,
+            'revisar' => array_map(fn($id) => $codigos[$id], $plan['revisar']),
+            'codigos' => array_map(fn($id) => $codigos[$id], $borrar)];
+        if (!$borrar) {
+            return $res;
+        }
+        [$enpart, $ppart] = $DB->get_in_or_equal($borrar, SQL_PARAMS_NAMED, 'pt');
+        [$enuser, $puser] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'us');
+        $acepta = "userid {$enuser} AND courseid = :curso";
+        $pacepta = $puser + ['curso' => $piloto->courseid];
+        $res['llamadas'] = $DB->count_records_select('local_chatbot_m0_llamada', "partid {$enpart}", $ppart);
+        $res['envios'] = $DB->count_records_select('local_chatbot_m0_envio', "partid {$enpart}", $ppart);
+        $res['aceptaciones'] = $DB->count_records_select('local_chatbot_m0_acepta', $acepta, $pacepta);
+        if (!$ejecutar) {
+            return $res;
+        }
+        $tx = $DB->start_delegated_transaction();
+        $DB->delete_records_select('local_chatbot_m0_llamada', "partid {$enpart}", $ppart);
+        $DB->delete_records_select('local_chatbot_m0_envio', "partid {$enpart}", $ppart);
+        $DB->delete_records_select('local_chatbot_m0_acepta', $acepta, $pacepta);
+        $DB->delete_records_select('local_chatbot_m0_vinculo', "partid {$enpart}", $ppart);
+        $DB->delete_records_select('local_chatbot_m0_part', "id {$enpart}", $ppart);
+        foreach ($userids as $userid) {
+            self::set_profile_field((int) $userid, 'lineabase', '0');
+        }
+        $tx->allow_commit();
+        return $res;
     }
 }

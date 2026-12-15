@@ -399,6 +399,71 @@ if ($original && is_file($original)) {
     local_chatbot_verificar(str_replace("\r\n", "\n", $prompt) === str_replace("\r\n", "\n", (string) file_get_contents($original)),
         'el prompt maestro es el del cliente (2.1), sin cambios');
 }
+
+// --- Documentos de conocimiento (nota de envio §2; 0.8 §13) ---
+$todas = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6'];
+local_chatbot_verificar(m0_cola::knowledge_keys(1) === $todas && m0_cola::knowledge_keys(2) === $todas
+    && m0_cola::knowledge_keys(7) === array_merge($todas, ['K7', 'K8']),
+    'conocimiento: K1 a K6 en todas las tareas; K7 y K8 solo en la tarea 7');
+$docs1 = m0_cola::knowledge(1);
+$docs7 = m0_cola::knowledge(7);
+local_chatbot_verificar($docs1 !== null && $docs7 !== null && count($docs7) === 8,
+    'conocimiento: los ocho documentos están en m0/conocimiento/');
+local_chatbot_verificar($docs7 !== null && m0_cola::knowledge_fingerprint($docs7) === m0_cola::HUELLA_CONOCIMIENTO,
+    'conocimiento: la huella coincide con HUELLA_CONOCIMIENTO (un documento cambiado exige subir VERSION_CONOCIMIENTO)');
+if ($docs1 !== null) {
+    $bloque = m0_cola::knowledge_block($docs1);
+    $p = m0_cola::prompt($prompt, $bloque, '{"tarea": "1"}');
+    $enorden = strpos($p, '#TAREA 1. VERIFICAR UNA FICHA') < strpos($p, '===== K1 ·')
+        && strpos($p, '===== FIN DE K6 =====') < strrpos($p, '#PAQUETE DE ENTRADA DE ESTA LLAMADA');
+    local_chatbot_verificar($enorden && strpos($bloque, m0_cola::VERSION_CONOCIMIENTO) !== false
+        && strpos($bloque, '===== K7') === false && strpos($bloque, trim(str_replace("\r\n", "\n", $docs1['K4']))) !== false,
+        'conocimiento: el prompt lleva maestro, conocimiento y paquete en ese orden, con K4 completo y sin K7 en la tarea 1');
+}
+$kdocx = ['K1' => 'Conocimiento - todas las tareas/K1 Escala, Reglas de Conversión y Rúbrica de Producto (0.2).docx',
+    'K2' => 'Conocimiento - todas las tareas/K2 Matriz de Articulación (0.3).docx',
+    'K3' => 'Conocimiento - todas las tareas/K3 Escenario del Caso Simulado (0.5).docx',
+    'K4' => 'Conocimiento - todas las tareas/' . $anexos['ex ante'],
+    'K5' => 'Conocimiento - todas las tareas/' . $anexos['durante'],
+    'K6' => 'Conocimiento - todas las tareas/' . $anexos['ex post'],
+    'K7' => 'Conocimiento - solo tarea 7/K7 Metodología del Estudio Comparado (Parte 1).docx',
+    'K8' => 'Conocimiento - solo tarea 7/K8 Vista 4 del Dashboard (Parte 2).docx'];
+foreach ($kdocx as $clave => $rel) {
+    $ruta = $envio ? $envio . '/2 Configuración del asistente/' . $rel : '';
+    if (!$ruta || !is_file($ruta) || !class_exists('ZipArchive') || $docs7 === null) {
+        echo "  (se omite la comparación textual de {$clave}: el envío del cliente no está en docs/)\n";
+        continue;
+    }
+    $z = new ZipArchive();
+    $z->open($ruta);
+    $xml = (string) $z->getFromName('word/document.xml');
+    $z->close();
+    $md = local_chatbot_norm(str_replace(['<br>', '\\|'], [' ', '|'], $docs7[$clave]));
+    $faltan = [];
+    foreach (explode('</w:p>', preg_replace('/<w:(tab|br|cr)\/>/', ' ', $xml)) as $parrafo) {
+        $t = local_chatbot_norm(html_entity_decode(strip_tags($parrafo), ENT_QUOTES | ENT_XML1, 'UTF-8'));
+        if ($t !== '' && mb_strpos($md, $t) === false) {
+            $faltan[] = mb_substr($t, 0, 50);
+        }
+    }
+    local_chatbot_verificar($faltan === [], "conocimiento: cada párrafo del Word de {$clave} está, sin cambios, en {$clave}.md"
+        . ($faltan ? ' (' . count($faltan) . '): «' . implode('»; «', array_slice($faltan, 0, 3)) . '»' : ''));
+}
+
+// --- Borrado de las cuentas de prueba (0.6 §2.3) ---
+$plan = m0::test_purge_plan([
+    ['partid' => 1, 'prueba' => 1, 'userid' => 10, 'marcada' => true],
+    ['partid' => 2, 'prueba' => 0, 'userid' => 11, 'marcada' => true],
+    ['partid' => 3, 'prueba' => 0, 'userid' => 12, 'marcada' => false],
+    ['partid' => 4, 'prueba' => 1, 'userid' => 13, 'marcada' => false],
+    ['partid' => 5, 'prueba' => 1, 'userid' => null, 'marcada' => false],
+]);
+local_chatbot_verificar($plan === ['borrar' => [1, 2], 'revisar' => [4, 5]],
+    'cuentas de prueba: se borra solo lo de cuentas marcadas hoy; nunca a una persona real ni a un participante sin vínculo');
+local_chatbot_verificar(m0::test_purge_plan([]) === ['borrar' => [], 'revisar' => []]
+    && m0::test_purge_plan([['partid' => 7, 'prueba' => 0, 'userid' => 20, 'marcada' => false]])['borrar'] === [],
+    'cuentas de prueba: sin cuentas marcadas no se borra nada');
+
 $codigo = '';
 foreach (glob(__DIR__ . '/../classes/m0*.php') as $f) {
     $codigo .= file_get_contents($f);

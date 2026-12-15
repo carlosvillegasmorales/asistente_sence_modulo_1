@@ -7,8 +7,8 @@ defined('MOODLE_INTERNAL') || die();
  * Modulo 0: cola de llamadas al asistente en su rol de evaluacion de la calidad de la plataforma (0.8 §6 y §6.1; plan D-1).
  *
  * Toda llamada pasa por aqui: se encola con una clave de idempotencia (evento + persona + tarea + version: un mismo evento no
- * genera dos registros), se ejecuta con el prompt maestro del rol (m0/prompt_maestro.txt, producto 0.7, textual) y el paquete
- * de entrada, se valida contra el esquema de su tarea (una salida invalida cuenta como falla), se reintenta dos veces y, si la
+ * genera dos registros), se ejecuta con el prompt maestro del rol (m0/prompt_maestro.txt, producto 0.7, textual), sus
+ * documentos de conocimiento (m0/conocimiento/, K1 a K6 en todas las tareas y K7 y K8 en la 7) y el paquete de entrada, se valida contra el esquema de su tarea (una salida invalida cuenta como falla), se reintenta dos veces y, si la
  * falla persiste, queda como error con aviso a la administracion. No se llama al asistente sin la aceptacion vigente de los
  * textos del grupo de la persona (0.8 §9), ni para una tarea que los parametros del piloto no habilitan.
  *
@@ -42,6 +42,28 @@ class m0_cola {
 
     /** @var string[] Motivos del catalogo de la tarea 1. */
     const MOTIVOS = ['M1', 'M2', 'M3', 'M4'];
+
+    /**
+     * @var array Documentos de conocimiento del rol (nota de envio §2; 0.8 §13): clave => [producto, titulo, tareas]. Sin
+     * tareas, van en todas; K7 y K8 (Parte 1 y Parte 2), solo en la tarea 7. Los genera tools/modulo0/conocimiento_m0.py desde
+     * el Word del cliente, sin editar, en m0/conocimiento/.
+     */
+    const CONOCIMIENTO = [
+        'K1' => ['0.2', 'Escala, reglas de conversión y rúbrica de producto', []],
+        'K2' => ['0.3', 'Matriz de articulación', []],
+        'K3' => ['0.5', 'Escenario del caso simulado', []],
+        'K4' => ['Parte 1, Anexo 1', 'Ficha ex ante: práctica de diseño', []],
+        'K5' => ['Parte 1, Anexo 2', 'Ficha durante: registro de la implementación', []],
+        'K6' => ['Parte 1, Anexo 3', 'Ficha ex post: evaluación del ciclo formativo', []],
+        'K7' => ['Parte 1', 'Metodología del estudio comparado', [7]],
+        'K8' => ['Parte 2', 'Vista 4 del dashboard', [7]],
+    ];
+
+    /**
+     * @var string Huella (sha1) de K1 a K8 juntos, en orden y con saltos LF: la imprime tools/modulo0/conocimiento_m0.py.
+     * Cambiar un documento exige subir VERSION_CONOCIMIENTO y esta huella (lo comprueba el verificador).
+     */
+    const HUELLA_CONOCIMIENTO = '43f25786059c796fa53394b05440c9d39de8e569';
 
     /**
      * Clave de idempotencia de una llamada. Funcion pura.
@@ -117,6 +139,86 @@ class m0_cola {
             'datos_calculados' => (object) $calculados,
             'contexto_tarea' => (object) $contexto,
         ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    }
+
+    /**
+     * Documentos de conocimiento que lleva una tarea: K1 a K6 en todas; K7 y K8 ademas en la tarea 7. Funcion pura.
+     *
+     * @param int $tarea
+     * @return string[]
+     */
+    public static function knowledge_keys(int $tarea): array {
+        $claves = [];
+        foreach (self::CONOCIMIENTO as $clave => [, , $tareas]) {
+            if ($tareas === [] || in_array($tarea, $tareas, true)) {
+                $claves[] = $clave;
+            }
+        }
+        return $claves;
+    }
+
+    /**
+     * Huella de un conjunto de documentos de conocimiento (en el orden de CONOCIMIENTO, saltos LF). Funcion pura.
+     *
+     * @param array $docs clave => texto
+     * @return string
+     */
+    public static function knowledge_fingerprint(array $docs): string {
+        $todo = '';
+        foreach (array_keys(self::CONOCIMIENTO) as $clave) {
+            $todo .= str_replace("\r\n", "\n", (string) ($docs[$clave] ?? ''));
+        }
+        return sha1($todo);
+    }
+
+    /**
+     * Bloque de conocimiento del prompt: cada documento con su clave, producto y titulo, sin cambios. Funcion pura.
+     *
+     * @param array $docs clave => texto, solo los de la tarea
+     * @return string
+     */
+    public static function knowledge_block(array $docs): string {
+        $bloque = "━━━━━\n#DOCUMENTOS DE CONOCIMIENTO (" . self::VERSION_CONOCIMIENTO . ")\n━━━━━\n";
+        foreach (self::CONOCIMIENTO as $clave => [$producto, $titulo]) {
+            if (!isset($docs[$clave])) {
+                continue;
+            }
+            $bloque .= "\n===== {$clave} · {$producto} · {$titulo} =====\n\n" . trim(str_replace("\r\n", "\n", (string) $docs[$clave]))
+                . "\n\n===== FIN DE {$clave} =====\n";
+        }
+        return $bloque;
+    }
+
+    /**
+     * Prompt completo de una llamada: prompt maestro, conocimiento y paquete, en ese orden (lo fijo primero, para que el
+     * proveedor pueda reutilizarlo en cache entre llamadas: 0.8 §13). Funcion pura.
+     *
+     * @param string $maestro
+     * @param string $conocimiento
+     * @param string $paquete
+     * @return string
+     */
+    public static function prompt(string $maestro, string $conocimiento, string $paquete): string {
+        return rtrim($maestro) . "\n\n" . $conocimiento . "\n━━━━━\n#PAQUETE DE ENTRADA DE ESTA LLAMADA\n━━━━━\n" . $paquete;
+    }
+
+    /**
+     * Lee los documentos de conocimiento de una tarea desde m0/conocimiento/.
+     *
+     * @param int $tarea
+     * @return array|null clave => texto; null si falta alguno.
+     */
+    public static function knowledge(int $tarea): ?array {
+        $docs = [];
+        foreach (self::knowledge_keys($tarea) as $clave) {
+            $ruta = __DIR__ . '/../m0/conocimiento/' . $clave . '.md';
+            $texto = is_readable($ruta) ? (string) file_get_contents($ruta) : '';
+            if (trim($texto) === '') {
+                return null;
+            }
+            $docs[$clave] = $texto;
+        }
+        return $docs;
     }
 
     /**
@@ -340,8 +442,14 @@ class m0_cola {
             ['ficha' => (string) $envio->ficha, 'items' => $items],
             [], ['nota' => 'Si usas el motivo M3, agrega en el campo «item_relacionado» el código del ítem con que la respuesta '
                 . 'no es consistente.']);
-        $prompt = (string) file_get_contents(__DIR__ . '/../m0/prompt_maestro.txt') . "\n\n━━━━━\n#PAQUETE DE ENTRADA DE ESTA LLAMADA\n━━━━━\n"
-            . $paquete;
+        $docs = self::knowledge(1);
+        if ($docs === null) {
+            // Sin sus documentos el asistente no puede aplicar la escala ni las fichas (prompt maestro: «OBLIGATORIOS»).
+            return [self::ERROR, ['errorcod' => 'sin_conocimiento',
+                'errordet' => 'Falta un documento de conocimiento en local/chatbot/m0/conocimiento/.']];
+        }
+        $prompt = self::prompt((string) file_get_contents(__DIR__ . '/../m0/prompt_maestro.txt'),
+            self::knowledge_block($docs), $paquete);
 
         $modelo = (string) ai\provider_factory::get_configured_model();
         $intentos = (int) $ll->intentos;

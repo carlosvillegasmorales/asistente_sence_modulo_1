@@ -46,6 +46,12 @@ plataforma, no de personas, y el verificador comprueba que el código del módul
   **No llama sin aceptación vigente.** Solo la tarea 1 está construida (`IMPLEMENTADAS`): las demás quedan pendientes en la
   cola hasta que existan. Tarea 1 aceptada → encola la 2; ex ante aceptada del grupo de prueba → `m0lineabase` = 1.
   Tarea programada `m0_cola_task` (cada minuto) y `cli/m0_cola.php --estado|--procesar|--reintentar=ID`.
+  **Conocimiento** (v1.48.1): cada llamada lleva maestro + documentos + paquete, en ese orden. K1 a K6 en todas las tareas,
+  K7 y K8 solo en la 7 (`m0_cola::CONOCIMIENTO`), en `m0/conocimiento/K*.md`, generados **sin editar** desde el Word con
+  `tools/modulo0/conocimiento_m0.py`. Si el cliente manda una versión nueva: correr el script, subir `VERSION_CONOCIMIENTO`
+  y poner la huella que imprime en `HUELLA_CONOCIMIENTO` (el verificador falla si no coinciden).
+- `cli/m0_borrar_prueba.php --curso=ID [--ejecutar]` — borra los registros de las cuentas marcadas **hoy** como «Cuenta de
+  prueba» (0.6 §2.3, antes de abrir el piloto y tras cada prueba). Sin `--ejecutar` solo cuenta.
 - `m0.php?courseid=ID&pestana=N` — pestaña 1 (presentación, textos en orden, «Sus datos», perfil), 2 (ex ante por secciones,
   confirmación de envío), 3 (control, Fase B). La verificación corre desde la página (`action=ejecutar`/`estado`) mientras la
   persona espera. `&susdatos=1`: «Sus datos» (enlace fijo de la sección general). Vista del equipo (`moodle/grade:viewall`,
