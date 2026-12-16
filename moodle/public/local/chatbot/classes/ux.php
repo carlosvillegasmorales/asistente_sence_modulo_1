@@ -112,9 +112,6 @@ class ux {
         'nucleo' => 0,          // Modulo 1 Nucleo: seis pestanas del asistente en los cursos de «nucleocursos» (v1.36.1). Apagado por defecto: en construccion; se enciende en cada servidor (cli/configurar_nucleo.php --encender).
         'tableronucleo' => 1,   // Modulo 1 Nucleo: tablero «Mi avance», «Programa» y «Calidad del agente», con la encuesta de utilidad (v1.42.0).
         'avisosnucleo' => 1,    // Modulo 1 Nucleo: avisos de pendientes por las notificaciones de Moodle (v1.42.0). Solo en cursos del Nucleo activos.
-        // Modulo 0 «Calidad de la plataforma» (docs/PLAN_MODULO0.md). Apagado por defecto; se enciende con
-        // cli/configurar_modulo0.php --encender (v1.48.0).
-        'modulo0' => 0,         // Modulo 0: estudio comparado (pestanas, fichas, cola del asistente) en los cursos de «m0cursos».
         'fabnucleo' => 1,       // Modulo 1 Nucleo: el boton flotante de indicadores lleva al tablero del curso, como fabm2 y fabm3 (v1.46.4).
     ];
 

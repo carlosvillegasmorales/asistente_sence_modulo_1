@@ -26,12 +26,11 @@ class gemini_client {
      *        so the model can pull current information instead of relying only
      *        on training data or the uploaded knowledge base. Inspired by
      *        OpenMAIC's (open.maic.chat) "web search for up-to-date info".
-     * @param string|null $thinking Nivel de pensamiento de Gemini 3 (minimal, low, medium, high); null deja el del modelo.
      * @return array Decoded JSON response (or a synthetic ['error' => [...]] on transport failure).
      */
     public static function generate_content(array $contents, int $timeout = 30, int $maxretries = 2,
             string $model = self::DEFAULT_MODEL, bool $usesearch = false, ?string $apikey = null,
-            ?float $temperature = null, ?string $thinking = null): array {
+            ?float $temperature = null): array {
 
         if (empty($apikey)) {
             $apikey = (string) get_config('local_chatbot', 'gemini_api_key');
@@ -46,9 +45,6 @@ class gemini_client {
         $payloadarr = ['contents' => $contents];
         if ($temperature !== null) {
             $payloadarr['generationConfig'] = ['temperature' => $temperature];
-        }
-        if ($thinking !== null) {
-            $payloadarr['generationConfig']['thinkingConfig'] = ['thinkingLevel' => $thinking];
         }
         if ($usesearch) {
             $payloadarr['tools'] = [['google_search' => new \stdClass()]];
@@ -95,9 +91,7 @@ class gemini_client {
             if ($curlerr !== '') {
                 debugging('local_chatbot gemini_client: cURL error: ' . $curlerr, DEBUG_DEVELOPER);
             }
-            // El detalle (p. ej. «Operation timed out after 240001 milliseconds») sirve para el diagnostico; nunca la clave.
-            return ['error' => ['code' => 0, 'message' => 'transport_error',
-                'detalle' => substr(str_replace($apikey, '***', $curlerr), 0, 200)]];
+            return ['error' => ['code' => 0, 'message' => 'transport_error']];
         }
 
         return $result;

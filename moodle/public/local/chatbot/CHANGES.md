@@ -1,5 +1,18 @@
 # Changelog
 
+## M1-v1.51.0 (2026-12-16)
+
+**Se quita el Módulo 0 «Calidad de la plataforma»**: el cliente desistió el 16-12-2026. El código completo (v1.48.0 a v1.50.0)
+queda en la etiqueta git `modulo0-archivado`, por si se retoma.
+
+- Se borran las páginas, clases, CLI, verificadores, textos, documentos de conocimiento y cadenas del Módulo 0, su interruptor,
+  sus ajustes, su tarea programada, el nodo «Mis consentimientos» y la condición de inicio que había agregado en la ficha
+  ex-ante del Módulo 2. `gemini_client` vuelve a su versión anterior (sin el nivel de pensamiento).
+- Paso de migración `2026121600`: borra las siete tablas `local_chatbot_m0_*` con sus datos, los campos de perfil del piloto
+  (`m0lineabase`, `m0durante`, `m0expost`, `m0cuentaprueba`) con su categoría, y los ajustes `ux_modulo0`, `m0cursos` y los
+  datos institucionales. En un sitio que nunca tuvo el Módulo 0 no borra nada.
+- Los documentos del envío de Interfases salen del repositorio (siguen en el historial de git).
+
 ## M1-v1.50.0 (2026-12-15)
 
 **Módulo 0: tarea 2, valorar el autorreporte, y registro de valoración** (prompt maestro 0.7, tarea 2; K1 §3; K2).

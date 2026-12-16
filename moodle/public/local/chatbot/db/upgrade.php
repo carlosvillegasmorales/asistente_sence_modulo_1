@@ -1133,29 +1133,36 @@ function xmldb_local_chatbot_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113012, 'local', 'chatbot');
     }
 
-    if ($oldversion < 2026121500) {
-        // Modulo 0 «Calidad de la plataforma» (plan: docs/PLAN_MODULO0.md): pilotos, participantes con codigo seudonimo,
-        // vinculo con la cuenta, aceptaciones versionadas, envios de las fichas y cola de llamadas al asistente. Definidas una
-        // sola vez en db/upgradelib.php (local_chatbot_m0_tablas()), iguales a las de install.xml.
-        require_once(__DIR__ . '/upgradelib.php');
-        foreach (local_chatbot_m0_tablas() as $table) {
-            if (!$dbman->table_exists($table)) {
-                $dbman->create_table($table);
+    if ($oldversion < 2026121600) {
+        // El Modulo 0 «Calidad de la plataforma» se quito (el cliente desistio el 16-12-2026; el codigo queda en la etiqueta git
+        // «modulo0-archivado»). Se borra lo que instalaron las v1.48.0 a v1.50.0: sus siete tablas (con sus datos), los campos de
+        // perfil de usuario del piloto y su categoria, y sus ajustes. En un sitio que nunca lo tuvo no hay nada que borrar.
+        foreach (['local_chatbot_m0_valor', 'local_chatbot_m0_llamada', 'local_chatbot_m0_envio', 'local_chatbot_m0_acepta',
+                'local_chatbot_m0_vinculo', 'local_chatbot_m0_part', 'local_chatbot_m0_piloto'] as $nombre) {
+            $tabla = new xmldb_table($nombre);
+            if ($dbman->table_exists($tabla)) {
+                $dbman->drop_table($tabla);
             }
         }
-        upgrade_plugin_savepoint(true, 2026121500, 'local', 'chatbot');
-    }
-
-    if ($oldversion < 2026121505) {
-        // Modulo 0, tarea 2: registro de valoracion (local_chatbot_m0_valor), definido en local_chatbot_m0_tablas(). Se crean
-        // solo las tablas que faltan.
-        require_once(__DIR__ . '/upgradelib.php');
-        foreach (local_chatbot_m0_tablas() as $table) {
-            if (!$dbman->table_exists($table)) {
-                $dbman->create_table($table);
+        $categorias = [];
+        foreach (['m0lineabase', 'm0durante', 'm0expost', 'm0cuentaprueba'] as $campo) {
+            $f = $DB->get_record('user_info_field', ['shortname' => $campo]);
+            if ($f) {
+                $DB->delete_records('user_info_data', ['fieldid' => $f->id]);
+                $DB->delete_records('user_info_field', ['id' => $f->id]);
+                $categorias[(int) $f->categoryid] = true;
             }
         }
-        upgrade_plugin_savepoint(true, 2026121505, 'local', 'chatbot');
+        foreach (array_keys($categorias) as $catid) {
+            if (!$DB->record_exists('user_info_field', ['categoryid' => $catid])) {
+                $DB->delete_records('user_info_category', ['id' => $catid]);
+            }
+        }
+        foreach (['ux_modulo0', 'm0cursos', 'm0institucion', 'm0correo', 'm0correoequipo', 'm0proveedor', 'm0region',
+                'm0vigente'] as $ajuste) {
+            unset_config($ajuste, 'local_chatbot');
+        }
+        upgrade_plugin_savepoint(true, 2026121600, 'local', 'chatbot');
     }
 
     return true;

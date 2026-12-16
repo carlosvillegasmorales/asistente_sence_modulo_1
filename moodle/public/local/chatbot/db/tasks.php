@@ -62,14 +62,4 @@ $tasks = [
         'dayofweek' => '*',
         'month' => '*',
     ],
-    [
-        // Modulo 0: cola de llamadas al asistente (verificacion y valoracion de las fichas), cada minuto.
-        'classname' => 'local_chatbot\task\m0_cola_task',
-        'blocking' => 0,
-        'minute' => '*',
-        'hour' => '*',
-        'day' => '*',
-        'dayofweek' => '*',
-        'month' => '*',
-    ],
 ];
