@@ -1146,5 +1146,17 @@ function xmldb_local_chatbot_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121500, 'local', 'chatbot');
     }
 
+    if ($oldversion < 2026121505) {
+        // Modulo 0, tarea 2: registro de valoracion (local_chatbot_m0_valor), definido en local_chatbot_m0_tablas(). Se crean
+        // solo las tablas que faltan.
+        require_once(__DIR__ . '/upgradelib.php');
+        foreach (local_chatbot_m0_tablas() as $table) {
+            if (!$dbman->table_exists($table)) {
+                $dbman->create_table($table);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026121505, 'local', 'chatbot');
+    }
+
     return true;
 }

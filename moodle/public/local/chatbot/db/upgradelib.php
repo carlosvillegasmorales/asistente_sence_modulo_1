@@ -440,5 +440,36 @@ function local_chatbot_m0_tablas(): array {
     $t->add_index('partid', XMLDB_INDEX_NOTUNIQUE, ['partid']);
     $tablas[] = $t;
 
+    // Registro de valoracion (0.8 §12; tarea 2): un nivel por participante, ficha y tendencia, con su evidencia. Fuera del libro
+    // de calificaciones; no lo ven la persona ni el equipo (0.1 §3.3). Sin userid: se identifica por el participante (codigo).
+    $t = new xmldb_table('local_chatbot_m0_valor');
+    $t->setComment('Modulo 0: registro de valoracion por participante, ficha y tendencia (evaluacion de la plataforma)');
+    $t->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $t->add_field('partid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $t->add_field('llamadaid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL)->setComment('Llamada de la tarea 2 que lo produjo');
+    $t->add_field('envioid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0')->setComment('Ficha valorada');
+    $t->add_field('ficha', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL)->setComment('ex_ante, durante o ex_post');
+    $t->add_field('momento', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL)->setComment('linea_base, ex_ante, durante o ex_post');
+    $t->add_field('tendencia', XMLDB_TYPE_CHAR, '4', null, XMLDB_NOTNULL)->setComment('T1 a T10');
+    $t->add_field('nivelsistema', XMLDB_TYPE_INTEGER, '2')->setComment('Nivel de las opciones cerradas (conversion del codigo)');
+    $t->add_field('declarado', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL)->setComment('Nivel declarado verificado');
+    $t->add_field('demostrado', XMLDB_TYPE_INTEGER, '2')->setComment('Nivel demostrado (null sin items de practica)');
+    $t->add_field('final', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL)->setComment('Nivel final segun la tabla de combinaciones');
+    $t->add_field('marca', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'ninguna');
+    $t->add_field('incoherencia', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'no_aplica');
+    $t->add_field('casolimite', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+    $t->add_field('duda', XMLDB_TYPE_TEXT)->setComment('Por que es caso limite');
+    $t->add_field('itemsdecl', XMLDB_TYPE_TEXT)->setComment('Items de declaracion usados (JSON)');
+    $t->add_field('itemsdem', XMLDB_TYPE_TEXT)->setComment('Items de practica que sustentan el demostrado (JSON)');
+    $t->add_field('fragmentos', XMLDB_TYPE_TEXT)->setComment('Fragmentos citados (JSON)');
+    $t->add_field('alerta', XMLDB_TYPE_TEXT)->setComment('Diferencia entre lo informado por el asistente y la tabla de combinaciones');
+    $t->add_field('versionprompt', XMLDB_TYPE_CHAR, '40');
+    $t->add_field('versionconoc', XMLDB_TYPE_CHAR, '40');
+    $t->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $t->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $t->add_index('llamada_tendencia', XMLDB_INDEX_UNIQUE, ['llamadaid', 'tendencia']);
+    $t->add_index('partid_ficha', XMLDB_INDEX_NOTUNIQUE, ['partid', 'ficha']);
+    $tablas[] = $t;
+
     return $tablas;
 }

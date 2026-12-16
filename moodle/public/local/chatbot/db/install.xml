@@ -1280,5 +1280,38 @@
         <INDEX NAME="partid" UNIQUE="false" FIELDS="partid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_chatbot_m0_valor" COMMENT="Modulo 0: registro de valoracion por participante, ficha y tendencia (evaluacion de la plataforma)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="partid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="llamadaid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Llamada de la tarea 2 que lo produjo"/>
+        <FIELD NAME="envioid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Ficha valorada"/>
+        <FIELD NAME="ficha" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="ex_ante, durante o ex_post"/>
+        <FIELD NAME="momento" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="linea_base, ex_ante, durante o ex_post"/>
+        <FIELD NAME="tendencia" TYPE="char" LENGTH="4" NOTNULL="true" SEQUENCE="false" COMMENT="T1 a T10"/>
+        <FIELD NAME="nivelsistema" TYPE="int" LENGTH="2" NOTNULL="false" SEQUENCE="false" COMMENT="Nivel de las opciones cerradas (conversion del codigo)"/>
+        <FIELD NAME="declarado" TYPE="int" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="Nivel declarado verificado"/>
+        <FIELD NAME="demostrado" TYPE="int" LENGTH="2" NOTNULL="false" SEQUENCE="false" COMMENT="Nivel demostrado (null sin items de practica)"/>
+        <FIELD NAME="final" TYPE="int" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="Nivel final segun la tabla de combinaciones"/>
+        <FIELD NAME="marca" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="ninguna" SEQUENCE="false"/>
+        <FIELD NAME="incoherencia" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="no_aplica" SEQUENCE="false"/>
+        <FIELD NAME="casolimite" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="duda" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Por que es caso limite"/>
+        <FIELD NAME="itemsdecl" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Items de declaracion usados (JSON)"/>
+        <FIELD NAME="itemsdem" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Items de practica que sustentan el demostrado (JSON)"/>
+        <FIELD NAME="fragmentos" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Fragmentos citados (JSON)"/>
+        <FIELD NAME="alerta" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Diferencia entre lo informado por el asistente y la tabla de combinaciones"/>
+        <FIELD NAME="versionprompt" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="versionconoc" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="llamada_tendencia" UNIQUE="true" FIELDS="llamadaid, tendencia"/>
+        <INDEX NAME="partid_ficha" UNIQUE="false" FIELDS="partid, ficha"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

@@ -69,14 +69,14 @@ foreach ($archivo->getStructure()->getTables() as $t) {
     $instalacion[$t->getName()] = $t;
 }
 
-// --- Las seis tablas del Modulo 0 ---
+// --- Las siete tablas del Modulo 0 (la septima, el registro de valoracion, desde v1.50.0) ---
 $esperadas = ['local_chatbot_m0_piloto', 'local_chatbot_m0_part', 'local_chatbot_m0_vinculo', 'local_chatbot_m0_acepta',
-    'local_chatbot_m0_envio', 'local_chatbot_m0_llamada'];
+    'local_chatbot_m0_envio', 'local_chatbot_m0_llamada', 'local_chatbot_m0_valor'];
 $definidas = [];
 foreach (local_chatbot_m0_tablas() as $t) {
     $definidas[$t->getName()] = $t;
 }
-local_chatbot_verificar(array_keys($definidas) === $esperadas, 'upgradelib define las seis tablas del Módulo 0, en orden');
+local_chatbot_verificar(array_keys($definidas) === $esperadas, 'upgradelib define las siete tablas del Módulo 0, en orden');
 $enxml = array_values(array_filter(array_keys($instalacion), static function(string $n): bool {
     return strpos($n, 'local_chatbot_m0_') === 0;
 }));
@@ -133,8 +133,11 @@ local_chatbot_verificar($unico('local_chatbot_m0_llamada', ['clave']),
 local_chatbot_verificar($unico('local_chatbot_m0_part', ['codigo']) && $unico('local_chatbot_m0_piloto', ['codigo']),
     'códigos de participante y de piloto únicos');
 local_chatbot_verificar($unico('local_chatbot_m0_vinculo', ['partid']) && !$definidas['local_chatbot_m0_part']->getField('userid')
-    && !$definidas['local_chatbot_m0_envio']->getField('userid') && !$definidas['local_chatbot_m0_llamada']->getField('userid'),
+    && !$definidas['local_chatbot_m0_envio']->getField('userid') && !$definidas['local_chatbot_m0_llamada']->getField('userid')
+    && !$definidas['local_chatbot_m0_valor']->getField('userid'),
     'la cuenta solo está en la tabla de vínculo: participantes, envíos y llamadas usan el código (0.8 §4)');
+local_chatbot_verificar($unico('local_chatbot_m0_valor', ['llamadaid', 'tendencia']),
+    'registro de valoración: una fila por llamada y tendencia (una llamada no registra dos veces la misma tendencia)');
 $defectos = ['local_chatbot_m0_piloto' => 'piloto_activo', 'local_chatbot_m0_acepta' => 'aceptada',
     'local_chatbot_m0_envio' => 'borrador', 'local_chatbot_m0_llamada' => 'pendiente'];
 $bien = true;
@@ -153,7 +156,10 @@ if (preg_match('/\$plugin->version\s*=\s*(\d+)/', (string) file_get_contents(__D
 local_chatbot_verificar(preg_match('/if \(\$oldversion < 2026121500\) \{.*?local_chatbot_m0_tablas\(\).*?'
         . 'table_exists.*?create_table.*?upgrade_plugin_savepoint\(true, 2026121500,/s', $upgrade) === 1,
     'upgrade.php crea las tablas del Módulo 0 en el paso 2026121500, solo si no existen');
-local_chatbot_verificar($version >= 2026121500, 'version.php no queda por debajo del paso del Módulo 0');
+local_chatbot_verificar(preg_match('/if \(\$oldversion < 2026121505\) \{.*?local_chatbot_m0_tablas\(\).*?'
+        . 'table_exists.*?create_table.*?upgrade_plugin_savepoint\(true, 2026121505,/s', $upgrade) === 1,
+    'upgrade.php crea el registro de valoración en el paso 2026121505, solo si no existe');
+local_chatbot_verificar($version >= 2026121505, 'version.php no queda por debajo de los pasos del Módulo 0');
 
 printf("Casos verificados: %d | Fallidos: %d\n", $total, $fallidos);
 if ($fallidos === 0) {

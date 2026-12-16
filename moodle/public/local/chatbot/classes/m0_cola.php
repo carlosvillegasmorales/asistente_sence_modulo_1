@@ -51,10 +51,10 @@ class m0_cola {
      * 15-12-2026 en el VPS propio con la misma ficha ex ante: sin fijarlo, 27 a 123 s (hasta 19.000 tokens de pensamiento:
      * dos intentos agotaron los 150 s); «medium», 24 a 31 s con el mismo resultado; «low», 3 s pero una salida sin campos.
      */
-    const PENSAMIENTO = [1 => 'medium'];
+    const PENSAMIENTO = [1 => 'medium', 2 => 'medium'];
 
     /** @var int[] Tareas que este plugin ya ejecuta; las demas esperan en la cola hasta que se construyan. */
-    const IMPLEMENTADAS = [1];
+    const IMPLEMENTADAS = [1, 2];
 
     /** @var string[] Motivos del catalogo de la tarea 1. */
     const MOTIVOS = ['M1', 'M2', 'M3', 'M4'];
@@ -466,22 +466,41 @@ class m0_cola {
         if (!ai\provider_factory::is_configured()) {
             return [self::PENDIENTE, ['errorcod' => 'sinclave', 'errordet' => 'El proveedor de IA no está configurado.']];
         }
-        // Tarea 1: verificar una ficha.
         $envio = $DB->get_record('local_chatbot_m0_envio', ['id' => $ll->ref, 'partid' => $part->id]);
         if (!$envio) {
             return [self::ERROR, ['errorcod' => 'sin_envio']];
         }
         $envio = m0_envio::decode($envio);
-        $def = m0_fichas::get((string) $envio->ficha, (string) $part->grupo, (string) $piloto->modalidad);
+        $tarea = (int) $ll->tarea;
+        $ficha = (string) $envio->ficha;
+        $def = m0_fichas::get($ficha, (string) $part->grupo, (string) $piloto->modalidad);
         $items = m0_ficha::items($def, $envio->data, $envio->origenes);
         foreach ($items as $i => $it) {
             $items[$i]['respuesta'] = pseudonymizer::scrub((string) $it['respuesta']);
         }
-        $paquete = self::package($piloto, 1, (string) $envio->ficha, (string) $part->codigo,
-            ['ficha' => (string) $envio->ficha, 'items' => $items],
-            [], ['nota' => 'Si usas el motivo M3, agrega en el campo «item_relacionado» el código del ítem con que la respuesta '
-                . 'no es consistente.']);
-        $docs = self::knowledge(1);
+        $material = ['ficha' => $ficha, 'items' => $items];
+        if ($tarea === 2) {
+            // Tarea 2: valorar la ficha aceptada (0.8 §6). El codigo entrega la conversion de las opciones cerradas y los items
+            // de practica de cada tendencia; el asistente verifica y determina el demostrado; la combinacion la aplica el codigo.
+            if ($envio->estado !== m0::ACEPTADA || !isset(m0_valoracion::MOMENTOS[$ficha])) {
+                return [self::ERROR, ['errorcod' => 'ficha_no_aceptada']];
+            }
+            $calculados = m0_valoracion::calculated($ficha, $def, $envio->data, $items);
+            $paquete = self::package($piloto, 2, $ficha, (string) $part->codigo, $material, $calculados,
+                ['momento' => $calculados['momento']]);
+            $validar = static function(array $r) use ($ficha, $calculados): array {
+                return m0_valoracion::validate_t2($r, $ficha, $calculados);
+            };
+        } else {
+            // Tarea 1: verificar una ficha.
+            $paquete = self::package($piloto, 1, $ficha, (string) $part->codigo, $material, [],
+                ['nota' => 'Si usas el motivo M3, agrega en el campo «item_relacionado» el código del ítem con que la respuesta '
+                    . 'no es consistente.']);
+            $validar = static function(array $r) use ($ficha, $def, $envio): array {
+                return self::validate_t1($r, $ficha, $def, $envio->data);
+            };
+        }
+        $docs = self::knowledge($tarea);
         if ($docs === null) {
             // Sin sus documentos el asistente no puede aplicar la escala ni las fichas (prompt maestro: «OBLIGATORIOS»).
             return [self::ERROR, ['errorcod' => 'sin_conocimiento',
@@ -499,7 +518,7 @@ class m0_cola {
             \core_php_time_limit::raise(self::MAX_SEGUNDOS + 30);
             $DB->set_field('local_chatbot_m0_llamada', 'timemodified', time(), ['id' => $ll->id]);
             $inicio = microtime(true);
-            $resp = self::generate($prompt, $modelo, self::PENSAMIENTO[1] ?? null);
+            $resp = self::generate($prompt, $modelo, self::PENSAMIENTO[$tarea] ?? null);
             if (isset($resp['error'])) {
                 $fallas[] = self::attempt_note($intentos, microtime(true) - $inicio,
                     'servicio: ' . \core_text::substr((string) json_encode($resp['error'], JSON_UNESCAPED_UNICODE), 0, 300));
@@ -511,7 +530,7 @@ class m0_cola {
                 $fallas[] = self::attempt_note($intentos, microtime(true) - $inicio, 'la salida no es un JSON válido');
                 continue;
             }
-            $error = self::header_error($r, 1, (string) $part->codigo);
+            $error = self::header_error($r, $tarea, (string) $part->codigo);
             if ($error !== null) {
                 $fallas[] = self::attempt_note($intentos, microtime(true) - $inicio, $error);
                 continue;
@@ -525,20 +544,56 @@ class m0_cola {
                     'errordet' => \core_text::substr(trim((string) ($r['error']['detalle'] ?? '') . ' '
                         . (self::attempt_log($fallas) ?? '')), 0, 2000)]];
             }
-            $v = self::validate_t1($r, (string) $envio->ficha, $def, $envio->data);
+            $v = $validar($r);
             if (isset($v['error'])) {
                 $fallas[] = self::attempt_note($intentos, microtime(true) - $inicio, $v['error']);
                 continue;
             }
-            m0_envio::apply_verification($envio, $v['resultado'], $v['devueltos']);
-            if ($v['resultado'] === m0::ACEPTADA) {
-                self::after_acceptance($envio, $part, (int) $userid);
+            if ($tarea === 2) {
+                self::store_valuations($ll, $envio, $v['filas'], (string) $base['versionprompt']);
+            } else {
+                m0_envio::apply_verification($envio, $v['resultado'], $v['devueltos']);
+                if ($v['resultado'] === m0::ACEPTADA) {
+                    self::after_acceptance($envio, $part, (int) $userid);
+                }
             }
-            // Si hubo intentos fallidos antes, quedan registrados aunque este haya resultado.
-            return [self::OK, $base + ['errorcod' => null, 'errordet' => self::attempt_log($fallas)]];
+            // Si hubo intentos fallidos antes, quedan registrados aunque este haya resultado; en la tarea 2, tambien las
+            // diferencias con la tabla de combinaciones.
+            $notas = array_merge($fallas, $v['alertas'] ?? []);
+            return [self::OK, $base + ['errorcod' => null, 'errordet' => self::attempt_log($notas)]];
         }
         return [self::ERROR, ['intentos' => $intentos, 'errorcod' => 'salida_invalida', 'errordet' => self::attempt_log($fallas),
             'salida' => \core_text::substr($salida, 0, 60000), 'modelo' => $modelo, 'entrada' => $paquete]];
+    }
+
+    /**
+     * Guarda el registro de valoracion de una llamada de la tarea 2: una fila por tendencia (0.8 §12). Si la llamada se repite,
+     * reemplaza sus filas (una fila por llamada y tendencia).
+     *
+     * @param \stdClass $ll
+     * @param \stdClass $envio
+     * @param array $filas De m0_valoracion::validate_t2().
+     * @param string $versionprompt
+     * @return void
+     */
+    private static function store_valuations(\stdClass $ll, \stdClass $envio, array $filas, string $versionprompt): void {
+        global $DB;
+        $ahora = time();
+        $tx = $DB->start_delegated_transaction();
+        $DB->delete_records('local_chatbot_m0_valor', ['llamadaid' => $ll->id]);
+        foreach ($filas as $f) {
+            $DB->insert_record('local_chatbot_m0_valor', (object) ['partid' => $ll->partid, 'llamadaid' => $ll->id,
+                'envioid' => $envio->id, 'ficha' => (string) $envio->ficha,
+                'momento' => m0_valoracion::MOMENTOS[(string) $envio->ficha], 'tendencia' => $f['tendencia'],
+                'nivelsistema' => $f['nivelsistema'], 'declarado' => $f['declarado'], 'demostrado' => $f['demostrado'],
+                'final' => $f['final'], 'marca' => $f['marca'], 'incoherencia' => $f['incoherencia'], 'casolimite' => $f['casolimite'],
+                'duda' => $f['duda'], 'itemsdecl' => json_encode($f['itemsdecl'], JSON_UNESCAPED_UNICODE),
+                'itemsdem' => json_encode($f['itemsdem'], JSON_UNESCAPED_UNICODE),
+                'fragmentos' => json_encode($f['fragmentos'], JSON_UNESCAPED_UNICODE), 'alerta' => $f['alerta'] ?? null,
+                'versionprompt' => $versionprompt,
+                'versionconoc' => self::VERSION_CONOCIMIENTO, 'timecreated' => $ahora]);
+        }
+        $tx->allow_commit();
     }
 
     /**

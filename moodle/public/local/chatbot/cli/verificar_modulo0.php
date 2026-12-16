@@ -24,7 +24,7 @@ if (!function_exists('s')) {
     }
 }
 foreach (['ux', 'nucleo', 'modulo2_setup', 'modulo3_setup', 'nucleo_setup', 'nucleo_perfil', 'm0', 'm0_ficha', 'm0_fichas',
-        'm0_fichas_control', 'm0_textos', 'm0_textos_010', 'm0_consent', 'm0_cola'] as $clase) {
+        'm0_fichas_control', 'm0_textos', 'm0_textos_010', 'm0_consent', 'm0_cola', 'm0_valoracion'] as $clase) {
     if (file_exists(__DIR__ . '/../classes/' . $clase . '.php')) {
         require_once(__DIR__ . '/../classes/' . $clase . '.php');
     }
@@ -37,6 +37,7 @@ use local_chatbot\m0_ficha;
 use local_chatbot\m0_fichas;
 use local_chatbot\m0_textos;
 use local_chatbot\m0_textos_010;
+use local_chatbot\m0_valoracion;
 
 $fallidos = 0;
 $total = 0;
@@ -535,6 +536,107 @@ local_chatbot_verificar(m0::alerts([m0::PRUEBA => 25, m0::CONTROL => 30], 30, 1,
     && m0::alerts([m0::PRUEBA => 30, m0::CONTROL => 30], 30, 0, []) === [],
     'alertas: consentimientos pendientes, grupo bajo el tamaño de referencia y desbalance; sin alertas de plazo');
 
+// --- Tarea 2: valorar el autorreporte (K1 §3.2 y §3.4; K2) ---
+$malitems = [];
+foreach ([m0_fichas::EXANTE, m0_fichas::DURANTE, m0_fichas::EXPOST] as $f) {
+    $campos = m0_ficha::fields(m0_fichas::get($f, m0::CONTROL, 'caso_simulado'));
+    foreach ([m0_valoracion::DECLARACION[$f], m0_valoracion::PRACTICA[$f]] as $mapa) {
+        foreach ($mapa as $t => $ids) {
+            foreach ($ids as $id) {
+                if (empty($campos[$id]['cod'])) {
+                    $malitems[] = "{$f}/{$t}/{$id}";
+                }
+            }
+        }
+    }
+    if (array_keys(m0_valoracion::DECLARACION[$f]) !== m0_valoracion::TENDENCIAS
+            || array_keys(m0_valoracion::PRACTICA[$f]) !== m0_valoracion::TENDENCIAS) {
+        $malitems[] = "{$f}: no están las diez tendencias";
+    }
+}
+local_chatbot_verificar($malitems === [], 'tarea 2: cada ítem de declaración y de práctica de la matriz existe en su ficha'
+    . ($malitems ? ': ' . implode(', ', array_slice($malitems, 0, 5)) : ''));
+$dec = static function(string $f, string $t, array $d) {
+    return m0_valoracion::declared($f, $t, $d);
+};
+local_chatbot_verificar($dec('ex_ante', 'T5', ['c4' => 'si']) === 3 && $dec('ex_ante', 'T5', ['c4' => 'parcial']) === 2
+    && $dec('ex_ante', 'T5', ['c4' => 'no']) === 1 && $dec('ex_ante', 'T3', ['e2' => '1', 'b1' => '3']) === 3
+    && $dec('ex_ante', 'T1', ['e1' => '2']) === 2 && $dec('ex_ante', 'T1', []) === null,
+    'tarea 2: los ítems de tres opciones se convierten por su sentido (C4 empieza por «Sí»); T3 toma el más alto de E2 y B1');
+local_chatbot_verificar($dec('ex_ante', 'T7', ['d3' => ['sin']]) === 1 && $dec('ex_ante', 'T7', ['d3' => ['audiovisual']]) === 2
+    && $dec('ex_ante', 'T7', ['d3' => ['guias', 'lms']]) === 3 && $dec('ex_ante', 'T9', ['d1' => 'expositiva']) === 1
+    && $dec('ex_ante', 'T9', ['d1' => 'mixta']) === 2 && $dec('ex_ante', 'T9', ['d1' => 'taller']) === 3
+    && $dec('ex_ante', 'T10', ['d2_evid' => 'desempeno', 'd2_inst' => ['cotejo']]) === 3
+    && $dec('ex_ante', 'T10', ['d2_evid' => 'producto', 'd2_inst' => ['prueba']]) === 2
+    && $dec('ex_ante', 'T10', ['d2_evid' => 'informe', 'd2_inst' => ['prueba']]) === 1,
+    'tarea 2: D1, D2 y D3 se convierten con las reglas de K1 §3.2');
+local_chatbot_verificar($dec('durante', 'T9', ['du_6_4_4' => '3']) === 3 && $dec('durante', 'T9', ['du_6_4_4' => 'otras']) === null
+    && $dec('ex_post', 'T4', ['ep_4_t4_a' => ['no']]) === 1
+    && $dec('ex_post', 'T4', ['ep_4_t4_a' => ['1', '2'], 'ep_4_t4_b' => 'informal']) === 2
+    && $dec('ex_post', 'T4', ['ep_4_t4_a' => ['1'], 'ep_4_t4_b' => 'documentada']) === 3,
+    'tarea 2: durante (opción «Otras» para el asistente) y ex post (partes a y b) se convierten con su regla');
+$tabla = [[3, 3, 3, 'ninguna'], [3, 2, 2, 'sobredeclaracion'], [3, 1, 2, 'sobredeclaracion'], [2, 3, 3, 'subdeclaracion'],
+    [2, 2, 2, 'ninguna'], [2, 1, 2, 'ninguna'], [1, 3, 3, 'incoherencia'], [1, 2, 2, 'subdeclaracion'], [1, 1, 1, 'ninguna']];
+$malcomb = [];
+foreach ($tabla as [$d, $m, $f, $marca]) {
+    if (m0_valoracion::combine($d, $m, false, $d === 1 && $m === 3 ? 'confirmada' : 'no_aplica') !== [$f, $marca]) {
+        $malcomb[] = "{$d}/{$m}";
+    }
+}
+local_chatbot_verificar($malcomb === [] && m0_valoracion::combine(3, null, true, 'no_aplica') === [3, 'ninguna']
+    && m0_valoracion::combine(1, 2, true, 'no_aplica') === [2, 'subdeclaracion'],
+    'tarea 2: nivel final y marca con la tabla de combinaciones de K2 §1.1; sin práctica, el declarado sin tope'
+    . ($malcomb ? ': ' . implode(', ', $malcomb) : ''));
+$defea = m0_fichas::exante();
+$datosea = ['e1' => '3', 'e1_d' => 'Trabajamos comunicación con el cliente.', 'b_criterio' => 'Circuito funciona', 'c4' => 'si',
+    'd1' => 'taller', 'd1_d' => 'En parejas montaron un tablero.', 'e6' => '2', 'e6_d' => 'Separamos residuos.'];
+$itemsea = m0_ficha::items($defea, $datosea);
+$calc = m0_valoracion::calculated('ex_ante', $defea, $datosea, $itemsea);
+$t1 = $calc['tendencias'][0];
+local_chatbot_verificar($calc['momento'] === 'linea_base' && count($calc['tendencias']) === 10 && $t1['tendencia'] === 'T1'
+    && $t1['declaracion']['nivel_sistema'] === 3 && $t1['declaracion']['items'][0]['item'] === 'EA.E1'
+    && in_array('EA.B.criterio', array_column($t1['practica'], 'item'), true)
+    && $calc['tendencias'][5]['practica'] === [] && $calc['tendencias'][5]['nivel_3_solo_por_declaracion'] === true,
+    'tarea 2: datos calculados con el momento, el nivel del sistema y los ítems de declaración y de práctica por tendencia');
+$resp = ['ficha' => 'ex_ante', 'momento' => 'linea_base', 'tendencias' => []];
+foreach (m0_valoracion::TENDENCIAS as $t) {
+    $resp['tendencias'][] = ['tendencia' => $t, 'declarado' => ['nivel_sistema' => null, 'nivel' => 1, 'items' => []],
+        'demostrado' => ['nivel' => 1, 'items' => [], 'fragmentos' => []], 'nivel_final' => 1, 'marca' => 'ninguna',
+        'incoherencia' => 'no_aplica', 'caso_limite' => ['es' => false, 'duda' => '']];
+}
+$resp['tendencias'][0] = ['tendencia' => 'T1', 'declarado' => ['nivel' => 2, 'items' => ['EA.E1'], 'fragmento' => ''],
+    'demostrado' => ['nivel' => 3, 'items' => ['EA.B.criterio'], 'fragmentos' => [['item' => 'EA.B.criterio', 'texto' => 'x']]],
+    'nivel_final' => 2, 'marca' => 'ninguna', 'incoherencia' => 'no_aplica', 'caso_limite' => ['es' => true, 'duda' => 'Criterio mixto']];
+$val = m0_valoracion::validate_t2($resp, 'ex_ante', $calc);
+local_chatbot_verificar(isset($val['filas']) && count($val['filas']) === 10 && $val['filas'][0]['final'] === 3
+    && $val['filas'][0]['marca'] === 'subdeclaracion' && $val['filas'][0]['casolimite'] === 1 && count($val['alertas']) === 1
+    && $val['filas'][0]['alerta'] !== null && $val['filas'][1]['alerta'] === null,
+    'tarea 2: si el asistente informa otro nivel final, se registra el de la tabla y queda una alerta');
+$malas = [];
+$r2 = $resp;
+array_pop($r2['tendencias']);
+$malas[] = $r2;
+$r2 = $resp;
+$r2['tendencias'][0]['declarado']['nivel'] = 3;
+$r2['tendencias'][0]['nivel_final'] = 3;
+$calc2 = $calc;
+$calc2['tendencias'][0]['declaracion']['nivel_sistema'] = 2;
+$r3 = $resp;
+$r3['tendencias'][1] = ['tendencia' => 'T2', 'declarado' => ['nivel' => 1], 'demostrado' => ['nivel' => 3], 'nivel_final' => 2,
+    'marca' => 'ninguna', 'incoherencia' => 'descartada', 'caso_limite' => ['es' => false]];
+$r4 = $resp;
+$r4['momento'] = 'ex_ante';
+$r5 = $resp;
+$r5['tendencias'][2]['nivel_final'] = 4;
+local_chatbot_verificar(isset(m0_valoracion::validate_t2($malas[0], 'ex_ante', $calc)['error'])
+    && isset(m0_valoracion::validate_t2($r2, 'ex_ante', $calc2)['error'])
+    && isset(m0_valoracion::validate_t2($r3, 'ex_ante', $calc)['error'])
+    && isset(m0_valoracion::validate_t2($r4, 'ex_ante', $calc)['error'])
+    && isset(m0_valoracion::validate_t2($r5, 'ex_ante', $calc)['error'])
+    && isset(m0_valoracion::validate_t2($resp, 'durante', $calc)['error']),
+    'tarea 2: se rechaza una tendencia que falta, un declarado mayor que el del sistema, una incoherencia descartada con '
+    . 'demostrado 3, otro momento, un nivel fuera de 1 a 3 y otra ficha');
+
 // --- Borrado de las cuentas de prueba (0.6 §2.3) ---
 $plan = m0::test_purge_plan([
     ['partid' => 1, 'prueba' => 1, 'userid' => 10, 'marcada' => true],
@@ -563,7 +665,7 @@ local_chatbot_verificar(!preg_match('/grade_update|grade_item|gradebook|grade_gr
 
 printf("Casos verificados: %d | Fallidos: %d\n", $total, $fallidos);
 if ($fallidos === 0) {
-    echo "Módulo 0 conforme: fichas, motor de formularios, textos, aceptaciones y cola de la tarea 1.\n";
+    echo "Módulo 0 conforme: fichas, motor de formularios, textos, aceptaciones, cola y tareas 1 y 2.\n";
     exit(0);
 }
 echo "Módulo 0 NO conforme.\n";

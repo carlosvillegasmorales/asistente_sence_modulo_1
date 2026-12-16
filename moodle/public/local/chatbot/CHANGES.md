@@ -1,5 +1,27 @@
 # Changelog
 
+## M1-v1.50.0 (2026-12-15)
+
+**Módulo 0: tarea 2, valorar el autorreporte, y registro de valoración** (prompt maestro 0.7, tarea 2; K1 §3; K2).
+
+- Al aceptarse una ficha ex ante, durante o ex post, la cola valora las diez tendencias (antes la llamada quedaba pendiente).
+  Reparto de trabajo (0.8 §1): el código convierte las opciones cerradas en el nivel declarado del sistema (K1 §3.2) y junta, por
+  tendencia, los ítems de declaración y de práctica de la matriz (K2 §2 a §4) en `datos_calculados`; el asistente verifica las
+  descripciones, baja un 3 sin ejemplo verificable y determina el nivel demostrado; el código combina declarado y demostrado
+  con la tabla fija (K2 §1.1) y asigna la marca. Si el asistente informa otro nivel final u otra marca, se registra el de la
+  tabla y queda una alerta (`classes/m0_valoracion.php`).
+- La conversión va por el sentido de cada opción, no por su posición: la C4 del anexo empieza por «Sí» (K1 dice «primera
+  opción (ausencia) → 1»). D2 «informe o presentación» sin instrumento estructurado se convierte en 1 (interpretación de TI,
+  D-12); el asistente verifica igual.
+- Tabla nueva `local_chatbot_m0_valor` (registro de valoración, 0.8 §12): una fila por llamada y tendencia, con nivel del
+  sistema, declarado, demostrado, final, marca, incoherencia, caso límite, ítems y fragmentos citados y versiones. Sin `userid`,
+  fuera del libro de calificaciones y sin vista para la persona ni el equipo (0.1 §3.3). Paso de migración `2026121505`.
+- Salidas rechazadas (cuentan como falla y se reintentan): tendencias que faltan o se repiten, niveles fuera de 1 a 3, un
+  declarado mayor que el del sistema, una incoherencia descartada con demostrado 3, otro momento u otra ficha.
+- `m0_borrar_prueba.php` borra también las valoraciones de las cuentas de prueba.
+
+Verificadores: `verificar_modulo0.php` 99 casos, `verificar_esquema_m0.php` 16. Versión `2026121505`.
+
 ## M1-v1.49.0 (2026-12-15)
 
 **Módulo 0, Fase B (primera parte): pestaña 3, inicio del Módulo 2, traspaso al Núcleo y seguimiento del piloto.**

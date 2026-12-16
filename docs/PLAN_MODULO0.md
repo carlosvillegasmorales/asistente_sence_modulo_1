@@ -52,12 +52,16 @@ Piloto actual: modalidad **caso simulado**, composición **control y prueba**. R
 - **D-11 · El Módulo 2 exige el perfil aceptado**, no solo enviado (además de aceptación y línea base): en la prueba del 15-12
   una cuenta con el perfil devuelto envió la línea base y habría pasado al Módulo 2.
 
+- **D-12 · D2 «Informe o presentación».** K1 §3.2 convierte D2 con «prueba o sin instrumento → 1; desempeño o producto sin
+  instrumento estructurado → 2; con rúbrica, lista de cotejo o pauta → 3», pero el anexo trae «informe o presentación» como
+  evidencia. Se convierte en 1 sin instrumento estructurado y en 3 con él; el asistente verifica igual con la descripción.
+
 ## Fases
 
 | Fase | Para cuándo | Qué incluye |
 |---|---|---|
 | **A** | lun 21-12 | Tablas, interruptor, piloto y configuración del curso (grupos, secciones, enlaces). Código seudónimo. Pestaña 1: presentación, consentimiento del estudio, uso de IA (control) o declaración de la plataforma (prueba), «Sus datos», ficha de perfil. Pestaña 2: ficha ex ante (Anexo 1). Cola y tarea 1 (verificar y devolver campos). «Mis consentimientos» con retiro. «Cuenta de prueba». Verificadores. |
-| **B** | ~28-12 | **Hecho en v1.49.0:** pestaña 3 del control (durante y ex post), condición de inicio del Módulo 2 (aceptación, perfil aceptado y línea base), traspaso de perfil y aceptación al Núcleo, panel de seguimiento («Matricular en»). **Falta:** tarea 2 (valorar el autorreporte) con K1 y K2 y su registro de valoración; Privacy API; ajustes de privacidad del sitio (0.6 §2.2). |
+| **B** | ~28-12 | **Hecho en v1.49.0:** pestaña 3 del control (durante y ex post), condición de inicio del Módulo 2 (aceptación, perfil aceptado y línea base), traspaso de perfil y aceptación al Núcleo, panel de seguimiento («Matricular en»). **Hecho en v1.50.0:** tarea 2 (valorar el autorreporte) con K1 y K2 y registro de valoración. **Falta:** Privacy API; ajustes de privacidad del sitio (0.6 §2.2). |
 | **C** | ~primera semana de enero | Caso simulado: entregas A1, A2 y B, bandeja del equipo, cálculos del caso, precarga bloqueada con su origen en el Módulo 3, tareas 3, 5 y 6. Señales pendientes hacia el PDP. |
 | **D** | antes del cierre (~15-01) | Estabilidad (tarea 4, kappa), observaciones, vista 4 en modo piloto, análisis estadístico, tarea 7 e informe en Word. |
 | **E** | después del cierre | Anonimización a los 90 días, modo producción de la vista 4, otras modalidades. |

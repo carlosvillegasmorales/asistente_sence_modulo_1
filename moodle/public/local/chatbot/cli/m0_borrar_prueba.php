@@ -38,7 +38,7 @@ $ejecutar = (bool) $options['ejecutar'];
 $r = m0::purge_test_accounts($piloto, $ejecutar);
 echo "Piloto {$piloto->codigo} (curso {$piloto->courseid})\n";
 echo ($ejecutar ? 'Borrado' : 'Se borraria') . ": {$r['participantes']} participantes de prueba, {$r['envios']} envios, "
-    . "{$r['llamadas']} llamadas, {$r['aceptaciones']} aceptaciones.\n";
+    . "{$r['llamadas']} llamadas, {$r['valoraciones']} valoraciones, {$r['aceptaciones']} aceptaciones.\n";
 if ($r['codigos']) {
     echo '  Codigos: ' . implode(', ', $r['codigos']) . "\n";
 }

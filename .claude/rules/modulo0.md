@@ -64,5 +64,10 @@ plataforma, no de personas, y el verificador comprueba que el código del módul
   `m0::transfer_to_nucleo()` al aceptar la declaración de la plataforma y al aceptarse el perfil; nunca pisa un perfil completo
   del Núcleo. Seguimiento: `m0_seguimiento.php` (`m0::stage()`, `balance()`, `alerts()`, `milestones()`); solo códigos, nunca
   nombres (el verificador lo revisa); «Matricular en…» inscribe sin mostrar la identidad (D-10).
+- **Tarea 2 (v1.50.0)**, `classes/m0_valoracion.php` (puro): `declared()` convierte las opciones cerradas (K1 §3.2, **por
+  sentido, no por posición**: C4 empieza por «Sí»), `calculated()` arma `datos_calculados` (declaración y práctica por tendencia
+  según K2), `combine()` aplica la tabla fija de K2 §1.1 y `validate_t2()` valida la salida. **El nivel final y la marca los
+  fija el código**; una diferencia del asistente queda como alerta. `m0_cola::store_valuations()` guarda una fila por llamada y
+  tendencia en `local_chatbot_m0_valor` (sin `userid`; nadie la ve: es evaluación de la plataforma).
 - Tablas (`db/upgradelib.php`, `local_chatbot_m0_tablas()`, paso 2026121500): `m0_piloto`, `m0_part`, `m0_vinculo`,
-  `m0_acepta`, `m0_envio`, `m0_llamada`. Verificadores `verificar_modulo0.php` y `verificar_esquema_m0.php`.
+  `m0_acepta`, `m0_envio`, `m0_llamada` y, desde el paso 2026121505, `m0_valor`. Verificadores `verificar_modulo0.php` y `verificar_esquema_m0.php`.

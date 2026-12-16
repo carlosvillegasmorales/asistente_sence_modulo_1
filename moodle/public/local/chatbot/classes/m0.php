@@ -645,7 +645,7 @@ class m0 {
         $plan = self::test_purge_plan($filas);
         $borrar = $plan['borrar'];
         $userids = array_values(array_unique(array_map(fn($id) => $usuarios[$id], $borrar)));
-        $res = ['participantes' => count($borrar), 'llamadas' => 0, 'envios' => 0, 'aceptaciones' => 0,
+        $res = ['participantes' => count($borrar), 'llamadas' => 0, 'envios' => 0, 'aceptaciones' => 0, 'valoraciones' => 0,
             'revisar' => array_map(fn($id) => $codigos[$id], $plan['revisar']),
             'codigos' => array_map(fn($id) => $codigos[$id], $borrar)];
         if (!$borrar) {
@@ -657,11 +657,13 @@ class m0 {
         $pacepta = $puser + ['curso' => $piloto->courseid];
         $res['llamadas'] = $DB->count_records_select('local_chatbot_m0_llamada', "partid {$enpart}", $ppart);
         $res['envios'] = $DB->count_records_select('local_chatbot_m0_envio', "partid {$enpart}", $ppart);
+        $res['valoraciones'] = $DB->count_records_select('local_chatbot_m0_valor', "partid {$enpart}", $ppart);
         $res['aceptaciones'] = $DB->count_records_select('local_chatbot_m0_acepta', $acepta, $pacepta);
         if (!$ejecutar) {
             return $res;
         }
         $tx = $DB->start_delegated_transaction();
+        $DB->delete_records_select('local_chatbot_m0_valor', "partid {$enpart}", $ppart);
         $DB->delete_records_select('local_chatbot_m0_llamada', "partid {$enpart}", $ppart);
         $DB->delete_records_select('local_chatbot_m0_envio', "partid {$enpart}", $ppart);
         $DB->delete_records_select('local_chatbot_m0_acepta', $acepta, $pacepta);
