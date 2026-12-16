@@ -42,6 +42,14 @@ a la versión leída de la base, así que el despliegue de la v1.44.0 (30-11) la
 por fallida y dejó el sitio en mantenimiento hasta terminarlo a mano. Buscar la
 versión con una marca (`echo "VERSION=".…`), no tomar la última línea de la salida.
 
+**SELinux en el VPS del cliente (Enforcing).** Copiar el plugin desde `/tmp` con `cp -a` conserva la etiqueta
+`user_tmp_t`, y php-fpm no puede leer los archivos: el sitio da 500 («Failed opening required
+'[dirroot]/local/chatbot/db/access.php'») mientras la CLI y los verificadores funcionan, así que nada avisa antes de
+quitar el mantenimiento. Pasó con la v1.51.0 (16-12-2026, unos minutos caído). Después de copiar, siempre
+`restorecon -R /var/www/moodle/public/local/chatbot` (no cambia contenido ni permisos; `ls -Z` debe mostrar
+`httpd_sys_content_t`), y dar el despliegue por bueno solo si el login responde 200 por HTTP. El script local
+`tools/operacion/m0/despliegue/desplegar_cliente.py` ya lo hace.
+
 **Avisos de seguridad del sistema.** CVE = número de una falla conocida; «EXPLOTADA»/KEV = ya se usa en ataques
 reales. Prioridad: explotadas, luego severidad alta, luego el resto. Se aplican con `dnf upgrade -y <paquete>` en cada
 VPS (primero `--assumeno` para ver qué toca) y se comprueba que Nginx/PHP-FPM/MariaDB o los contenedores sigan arriba.
